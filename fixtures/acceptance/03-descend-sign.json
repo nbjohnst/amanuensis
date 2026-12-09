@@ -1,0 +1,17 @@
+{
+  "commandVersion": 1,
+  "commandId": "cmd-descend-sign",
+  "expectedRevision": 2,
+  "action": {
+    "type": "descend",
+    "frame": {
+      "id": "seam-negative-product",
+      "parentId": "seam-product-sum",
+      "prompt": "Why is 4 × (−1) negative?",
+      "objective": "Explain the sign of a positive integer multiplied by a negative integer.",
+      "knownMisunderstanding": "The learner does not yet connect repeated groups of a negative quantity with a negative product.",
+      "abstractionLevel": "concrete-signed-quantity",
+      "nextAction": "Draw four groups of −1."
+    }
+  }
+}

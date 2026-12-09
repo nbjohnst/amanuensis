@@ -1,0 +1,22 @@
+{
+  "commandVersion": 1,
+  "commandId": "cmd-evidence-sign",
+  "expectedRevision": 5,
+  "action": {
+    "type": "record-evidence",
+    "evidence": {
+      "id": "evidence-negative-product",
+      "frameId": "seam-negative-product",
+      "itemVersion": "signed-multiplication-v1",
+      "exactItem": "Why is 4 × (−1) negative?",
+      "response": "Four groups of −1 total −4, so 4 × (−1) = −4.",
+      "assistance": "none",
+      "rubricVersion": "signed-product-rubric-v1",
+      "assessment": {
+        "factoring": "not-applicable",
+        "explanation": "correct",
+        "outcome": "non-qualifying"
+      }
+    }
+  }
+}

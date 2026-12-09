@@ -1,0 +1,9 @@
+{
+  "commandVersion": 1,
+  "commandId": "cmd-return-to-ac",
+  "expectedRevision": 8,
+  "action": {
+    "type": "return",
+    "childFrameId": "seam-product-sum"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "commandVersion": 1,
+  "commandId": "cmd-assisted-original",
+  "expectedRevision": 9,
+  "action": {
+    "type": "record-evidence",
+    "evidence": {
+      "id": "evidence-ac-assisted",
+      "frameId": "seam-ac-method",
+      "itemVersion": "ac-original-v1",
+      "exactItem": "Why and how does the AC method work for 2x² + 3x − 2 = 0?",
+      "response": "With a hint, split 3x as 4x − x and factor by grouping to get (2x − 1)(x + 2) = 0.",
+      "assistance": "hint",
+      "rubricVersion": "ac-method-rubric-v1",
+      "assessment": {
+        "factoring": "correct",
+        "explanation": "incorrect",
+        "outcome": "non-qualifying"
+      }
+    }
+  }
+}

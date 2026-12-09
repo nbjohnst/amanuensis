@@ -1,0 +1,10 @@
+{
+  "commandVersion": 1,
+  "commandId": "cmd-pause-visual",
+  "expectedRevision": 3,
+  "action": {
+    "type": "pause",
+    "modality": "visual",
+    "nextAction": "Draw four groups of −1."
+  }
+}

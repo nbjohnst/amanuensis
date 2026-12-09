@@ -1,0 +1,22 @@
+{
+  "commandVersion": 1,
+  "commandId": "cmd-unhinted-transfer",
+  "expectedRevision": 10,
+  "action": {
+    "type": "record-evidence",
+    "evidence": {
+      "id": "evidence-ac-transfer",
+      "frameId": "seam-ac-method",
+      "itemVersion": "ac-transfer-3x2-v1",
+      "exactItem": "Factor 3x² + 7x + 2 = 0 and explain why the AC split works.",
+      "response": "a×c = 6, so use 6 and 1 because they multiply to 6 and add to 7. Then 3x² + 6x + x + 2 = 3x(x + 2) + 1(x + 2) = (3x + 1)(x + 2), so x = −1/3 or −2. The split works because 6x + x is still 7x, and the distributive law exposes the shared binomial without changing the polynomial.",
+      "assistance": "none",
+      "rubricVersion": "ac-method-rubric-v1",
+      "assessment": {
+        "factoring": "correct",
+        "explanation": "correct",
+        "outcome": "qualifying"
+      }
+    }
+  }
+}

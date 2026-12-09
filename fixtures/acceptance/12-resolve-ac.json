@@ -1,0 +1,11 @@
+{
+  "commandVersion": 1,
+  "commandId": "cmd-resolve-ac",
+  "expectedRevision": 11,
+  "action": {
+    "type": "resolve",
+    "frameId": "seam-ac-method",
+    "evidenceId": "evidence-ac-transfer",
+    "learnerAuthorized": true
+  }
+}

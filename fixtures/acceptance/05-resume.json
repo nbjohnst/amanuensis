@@ -1,0 +1,6 @@
+{
+  "commandVersion": 1,
+  "commandId": "cmd-resume-sign",
+  "expectedRevision": 4,
+  "action": { "type": "resume" }
+}

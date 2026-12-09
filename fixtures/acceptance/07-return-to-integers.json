@@ -1,0 +1,9 @@
+{
+  "commandVersion": 1,
+  "commandId": "cmd-return-to-integers",
+  "expectedRevision": 6,
+  "action": {
+    "type": "return",
+    "childFrameId": "seam-negative-product"
+  }
+}

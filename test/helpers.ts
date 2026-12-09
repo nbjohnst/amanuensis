@@ -1,0 +1,8 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+export const projectRoot = resolve(import.meta.dirname, "../..");
+
+export function fixture(name: string): unknown {
+  return JSON.parse(readFileSync(resolve(projectRoot, "fixtures/acceptance", name), "utf8"));
+}

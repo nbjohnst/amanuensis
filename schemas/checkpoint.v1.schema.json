@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://amanuensis.local/schemas/checkpoint.v1.schema.json",
+  "title": "Amanuensis checkpoint v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "checkpointVersion",
+    "learnerId",
+    "revision",
+    "activeFrameId",
+    "frames",
+    "pause",
+    "evidence",
+    "resolutions"
+  ],
+  "properties": {
+    "checkpointVersion": { "const": 1 },
+    "learnerId": { "const": "local-learner" },
+    "revision": { "type": "integer", "minimum": 0 },
+    "activeFrameId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+    "frames": { "type": "array", "items": { "$ref": "#/$defs/frame" } },
+    "pause": { "oneOf": [{ "$ref": "#/$defs/pause" }, { "type": "null" }] },
+    "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
+    "resolutions": { "type": "array", "items": { "$ref": "#/$defs/resolution" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "dateTime": { "type": "string", "format": "date-time" },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "parentId", "prompt", "objective", "knownMisunderstanding", "abstractionLevel", "nextAction", "createdAt", "status"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "parentId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+        "prompt": { "type": "string", "minLength": 1 },
+        "objective": { "type": "string", "minLength": 1 },
+        "knownMisunderstanding": { "type": "string", "minLength": 1 },
+        "abstractionLevel": { "type": "string", "minLength": 1 },
+        "nextAction": { "type": "string", "minLength": 1 },
+        "createdAt": { "$ref": "#/$defs/dateTime" },
+        "status": { "enum": ["open", "resolved"] }
+      }
+    },
+    "pause": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frameId", "modality", "nextAction", "pausedAt"],
+      "properties": {
+        "frameId": { "$ref": "#/$defs/id" },
+        "modality": { "enum": ["visual", "symbolic", "verbal", "manipulative"] },
+        "nextAction": { "type": "string", "minLength": 1 },
+        "pausedAt": { "$ref": "#/$defs/dateTime" }
+      }
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["factoring", "explanation", "outcome"],
+      "properties": {
+        "factoring": { "enum": ["correct", "incorrect", "not-applicable"] },
+        "explanation": { "enum": ["correct", "incorrect", "not-applicable"] },
+        "outcome": { "enum": ["qualifying", "non-qualifying"] }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "frameId", "itemVersion", "exactItem", "response", "assistance", "rubricVersion", "assessment", "recordedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "frameId": { "$ref": "#/$defs/id" },
+        "itemVersion": { "type": "string", "minLength": 1 },
+        "exactItem": { "type": "string", "minLength": 1 },
+        "response": { "type": "string", "minLength": 1 },
+        "assistance": { "enum": ["none", "hint", "worked-example", "prompted"] },
+        "rubricVersion": { "type": "string", "minLength": 1 },
+        "assessment": { "$ref": "#/$defs/assessment" },
+        "recordedAt": { "$ref": "#/$defs/dateTime" }
+      }
+    },
+    "resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frameId", "evidenceId", "resolvedAt", "learnerAuthorized"],
+      "properties": {
+        "frameId": { "$ref": "#/$defs/id" },
+        "evidenceId": { "$ref": "#/$defs/id" },
+        "resolvedAt": { "$ref": "#/$defs/dateTime" },
+        "learnerAuthorized": { "const": true }
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "commandVersion": 1,
+  "commandId": "cmd-evidence-pair",
+  "expectedRevision": 7,
+  "action": {
+    "type": "record-evidence",
+    "evidence": {
+      "id": "evidence-product-sum",
+      "frameId": "seam-product-sum",
+      "itemVersion": "product-sum-v1",
+      "exactItem": "Which two integers have product −4 and sum 3?",
+      "response": "4 and −1",
+      "assistance": "none",
+      "rubricVersion": "integer-pair-rubric-v1",
+      "assessment": {
+        "factoring": "not-applicable",
+        "explanation": "correct",
+        "outcome": "non-qualifying"
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.demo/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite-journal
+coverage/

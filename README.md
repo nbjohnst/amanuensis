@@ -1,0 +1,107 @@
+# Amanuensis CLI
+
+Amanuensis is a single-learner, local-first CLI for preserving an exact place through nested prerequisite detours. A held seam stays open until qualifying evidence exists and the learner explicitly authorizes resolution.
+
+This repository is independent of Kuperin Mind Quilt Explorer. Amanuensis stores its own navigation stack, evidence ledger, ordered events, checkpoint, and command receipts in one SQLite database.
+
+## Requirements
+
+- Node.js 26 LTS
+- npm
+- A platform supported by `better-sqlite3` 13.2.0, or a local native build toolchain
+
+The package is strict TypeScript and declares `node >=26`. Runtime validation uses Zod 4. SQLite access uses `better-sqlite3` 13.2.0.
+
+## Install, build, and test
+
+```sh
+nvm install 26
+nvm use 26
+npm ci
+npm run build
+npm test
+```
+
+The suite uses `node:test`. It includes real child-process termination before commit and after commit/before acknowledgment.
+
+## Deepest-detour restart demo
+
+```sh
+npm run demo
+```
+
+The demo deletes only `.demo/`, initializes `.demo/amanuensis.sqlite`, applies acceptance fixtures 01–04, closes the writer, and invokes `show` in a fresh process. The fresh process reads only committed local state and prints revision 4, the exact deepest prompt, both ancestors, visual pause state, return path, and `Draw four groups of −1.`
+
+The equivalent commands are:
+
+```sh
+node dist/src/cli.js init --db .demo/amanuensis.sqlite
+node dist/src/cli.js apply --db .demo/amanuensis.sqlite --command fixtures/acceptance/01-hold-ac.json
+node dist/src/cli.js apply --db .demo/amanuensis.sqlite --command fixtures/acceptance/02-descend-integers.json
+node dist/src/cli.js apply --db .demo/amanuensis.sqlite --command fixtures/acceptance/03-descend-sign.json
+node dist/src/cli.js apply --db .demo/amanuensis.sqlite --command fixtures/acceptance/04-pause-visual.json
+node dist/src/cli.js show --db .demo/amanuensis.sqlite
+```
+
+## Continue, return, assess, and resolve
+
+Fixtures 05–09 resume visual study, record the signed-multiplication response, explicitly return, record `4 and −1`, and explicitly return to the original AC seam. At revision 9 the original seam is still open.
+
+```sh
+node dist/src/cli.js apply --db .demo/amanuensis.sqlite --command fixtures/acceptance/05-resume.json
+node dist/src/cli.js apply --db .demo/amanuensis.sqlite --command fixtures/acceptance/06-evidence-sign.json
+node dist/src/cli.js apply --db .demo/amanuensis.sqlite --command fixtures/acceptance/07-return-to-integers.json
+node dist/src/cli.js apply --db .demo/amanuensis.sqlite --command fixtures/acceptance/08-evidence-pair.json
+node dist/src/cli.js apply --db .demo/amanuensis.sqlite --command fixtures/acceptance/09-return-to-ac.json
+```
+
+Fixtures 10–12 record an assisted original attempt, record a fresh unhinted transfer item with factoring and explanation assessed independently, and then carry the explicit learner-authorized resolution command.
+
+```sh
+node dist/src/cli.js apply --db .demo/amanuensis.sqlite --command fixtures/acceptance/10-assisted-original.json
+node dist/src/cli.js apply --db .demo/amanuensis.sqlite --command fixtures/acceptance/11-unhinted-transfer.json
+node dist/src/cli.js apply --db .demo/amanuensis.sqlite --command fixtures/acceptance/12-resolve-ac.json
+```
+
+Assisted evidence cannot resolve a seam. Resolution requires evidence tied to the active original seam, no assistance, correct factoring, a correct explanation, a qualifying assessment, and `learnerAuthorized: true` in a command accepted by the trusted CLI.
+
+## Export, consume, and replay
+
+Create the versioned JSON handoff and validate it with the independent read-only consumer:
+
+```sh
+npm run export:demo
+node dist/src/consumer.js .demo/export.json
+```
+
+Rebuild a checkpoint from ordered events in a SQLite backup and export the rebuilt copy:
+
+```sh
+node dist/src/cli.js replay-copy \
+  --db .demo/amanuensis.sqlite \
+  --copy .demo/replayed.sqlite \
+  --out .demo/replayed-export.json
+```
+
+The automated replay test deliberately replaces the copied checkpoint, rebuilds it from events, and compares the complete rebuilt export with the original using one fixed export timestamp. Unknown event versions are rejected.
+
+## Atomic command contract
+
+Every external command is strictly validated before use. The writer starts `BEGIN IMMEDIATE`, then checks `command_receipts` before comparing the expected revision. An identical retry returns its original receipt even though its expected revision is now old. Reusing the ID with different content, submitting a new stale command, or attempting an illegal transition rolls back without changing events, checkpoint, or receipts.
+
+One transaction commits the ordered event, checkpoint projection, and receipt. Event payloads contain their IDs, occurrence timestamps, item versions, exact items and responses, assistance, rubric versions, and assessment outcomes. Replay consumes those recorded values and never regenerates them.
+
+## Versions and files
+
+- SQL schema: version 2 in `migrations/001_initial.sql` and `migrations/002_command_receipts.sql`
+- Event format: version 1, validated in `src/schema.ts`
+- Checkpoint: version 1 in `schemas/checkpoint.v1.schema.json` and `src/schema.ts`
+- Export: version 1, validated independently by `src/consumer.ts`
+- Acceptance sequence: `fixtures/acceptance/01-*.json` through `12-*.json`
+- Older migration fixture: `fixtures/older-schema-v1.sql`
+
+## Deliberately deferred
+
+There is no GUI, Android client, service, graph database, live model adapter, or Rust component. Models can propose command JSON but cannot write SQLite directly.
+
+The two-model fresh-chat handoff is a manual check and is not performed by the automated suite. Give the same `.demo/export.json` to two fresh model chats and ask each for the active prompt, ordered ancestors, and next action; record that result separately.
