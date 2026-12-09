@@ -2,6 +2,8 @@
 
 Amanuensis is a single-learner, local-first CLI for preserving an exact place through nested prerequisite detours. A held seam stays open until qualifying evidence exists and the learner explicitly authorizes resolution.
 
+For provider-independent LLM continuation rules and the complete command contract, see [`Amanuensis-handoff.md`](Amanuensis-handoff.md).
+
 This repository is independent of Kuperin Mind Quilt Explorer. Amanuensis stores its own navigation stack, evidence ledger, ordered events, checkpoint, and command receipts in one SQLite database.
 
 ## Requirements
