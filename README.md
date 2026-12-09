@@ -22,9 +22,15 @@ nvm use 26
 npm ci
 npm run build
 npm test
+npm run acceptance
+npm run validate
 ```
 
 The suite uses `node:test`. It includes real child-process termination before commit and after commit/before acknowledgment.
+
+`npm run acceptance` executes all twelve AC-method fixtures through separate CLI processes, verifies the revision-4 restart, completes revision 12, validates a standalone export, and compares a replayed checkpoint with the original. `npm run validate` runs the build, automated tests, and that acceptance runner in one platform-neutral command.
+
+GitHub Actions runs the same checks on Linux x64, Windows x64, and macOS arm64. See [`docs/cross-platform-validation.md`](docs/cross-platform-validation.md) for executed results and current limitations.
 
 ## Deepest-detour restart demo
 

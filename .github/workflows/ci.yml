@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: ${{ matrix.name }} / Node 26.14.0
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64
+            runner: ubuntu-24.04
+          - name: Windows x64
+            runner: windows-2025
+          - name: macOS arm64
+            runner: macos-15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.14.0
+          cache: npm
+
+      - name: Record runtime
+        run: node -e "console.log(JSON.stringify({node:process.version,platform:process.platform,architecture:process.arch}))"
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Build strict TypeScript
+        run: npm run build
+
+      - name: Run automated tests
+        run: npm test
+
+      - name: Run twelve-step acceptance validation
+        run: npm run acceptance:run
+
+      - name: Publish job summary
+        if: success()
+        run: npm run ci:summary

@@ -95,14 +95,14 @@ Special attention is required for:
 
 ## Reproduction command
 
-Once the cross-platform acceptance runner is added, each platform should require only:
+Each platform requires only:
 
 ```sh
 npm ci
 npm run validate
 ```
 
-The `validate` script is introduced as part of the CI action so the same acceptance path runs locally and on every hosted platform.
+The platform-neutral `validate` script runs the same acceptance path locally and on every hosted platform. The GitHub Actions workflow also separates build, test, and acceptance steps so a failure is attributed clearly.
 
 ## Limitations
 
