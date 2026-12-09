@@ -108,3 +108,46 @@ test("event replay rebuilds an identical checkpoint and rejects unknown versions
   assert.throws(() => readEvents(copy), { message: /event version 999/ });
   copy.close();
 });
+
+test("corrupted event rows are rejected without altering the checkpoint projection", () => {
+  const db = openDatabase(join(tempDir(), "corrupt-events.sqlite"));
+  executeCommand(db, fixture("01-hold-ac.json"), { now: () => "2026-01-01T00:00:01.000Z" });
+  const baseline = readCheckpoint(db);
+  const original = db.prepare("SELECT payload_json, event_type FROM events WHERE sequence = 1").get() as {
+    payload_json: string;
+    event_type: string;
+  };
+
+  db.prepare("UPDATE events SET payload_json = ? WHERE sequence = 1").run("{");
+  assert.throws(
+    () => rebuildCheckpoint(db),
+    (error: unknown) => error instanceof Error
+      && "code" in error
+      && error.code === "CORRUPT_EVENT_RECORD",
+  );
+  assert.deepEqual(readCheckpoint(db), baseline);
+
+  db.prepare("UPDATE events SET payload_json = ? WHERE sequence = 1")
+    .run(JSON.stringify({ eventVersion: 1 }));
+  assert.throws(
+    () => rebuildCheckpoint(db),
+    (error: unknown) => error instanceof Error
+      && "code" in error
+      && error.code === "CORRUPT_EVENT_RECORD",
+  );
+  assert.deepEqual(readCheckpoint(db), baseline);
+
+  db.prepare("UPDATE events SET payload_json = ?, event_type = ? WHERE sequence = 1")
+    .run(original.payload_json, "resume");
+  assert.throws(
+    () => rebuildCheckpoint(db),
+    (error: unknown) => error instanceof Error
+      && "code" in error
+      && error.code === "EVENT_RECORD_MISMATCH",
+  );
+  assert.deepEqual(readCheckpoint(db), baseline);
+
+  db.prepare("UPDATE events SET event_type = ? WHERE sequence = 1").run(original.event_type);
+  assert.deepEqual(rebuildCheckpoint(db), baseline);
+  db.close();
+});

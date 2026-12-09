@@ -105,14 +105,55 @@ export function readCheckpoint(db: Db): Checkpoint {
 }
 
 export function readEvents(db: Db): Event[] {
-  const rows = db.prepare("SELECT payload_json FROM events ORDER BY sequence").all() as Array<{ payload_json: string }>;
+  const rows = db.prepare(`
+    SELECT sequence, event_id, command_id, revision, event_version, event_type, occurred_at, payload_json
+    FROM events
+    ORDER BY sequence
+  `).all() as Array<{
+    sequence: number;
+    event_id: string;
+    command_id: string;
+    revision: number;
+    event_version: number;
+    event_type: string;
+    occurred_at: string;
+    payload_json: string;
+  }>;
   return rows.map((row) => {
-    const raw: unknown = JSON.parse(row.payload_json);
-    const version = (raw as { eventVersion?: unknown })?.eventVersion;
-    if (version !== EVENT_VERSION) {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(row.payload_json);
+    } catch {
+      throw new AmanuensisError("CORRUPT_EVENT_RECORD", `Event sequence ${row.sequence} contains invalid JSON.`);
+    }
+
+    const payloadVersion = (raw as { eventVersion?: unknown } | null)?.eventVersion;
+    if (row.event_version !== EVENT_VERSION || payloadVersion !== EVENT_VERSION) {
+      const version = payloadVersion !== EVENT_VERSION ? payloadVersion : row.event_version;
       throw new AmanuensisError("UNKNOWN_EVENT_VERSION", `Cannot read event version ${String(version)}.`);
     }
-    return eventSchema.parse(raw);
+
+    const result = eventSchema.safeParse(raw);
+    if (!result.success) {
+      throw new AmanuensisError(
+        "CORRUPT_EVENT_RECORD",
+        `Event sequence ${row.sequence} is incomplete or malformed: ${z.prettifyError(result.error)}`,
+      );
+    }
+
+    const event = result.data;
+    const columnsMatch = event.eventId === row.event_id
+      && event.commandId === row.command_id
+      && event.revision === row.revision
+      && event.eventVersion === row.event_version
+      && event.action.type === row.event_type
+      && event.occurredAt === row.occurred_at;
+    invariant(
+      columnsMatch,
+      "EVENT_RECORD_MISMATCH",
+      `Event sequence ${row.sequence} does not match its indexed columns.`,
+    );
+    return event;
   });
 }
 
