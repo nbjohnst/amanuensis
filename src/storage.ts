@@ -86,11 +86,25 @@ export function openDatabase(path: string, options: { readonly?: boolean; migrat
     readonly: options.readonly ?? false,
     fileMustExist: options.readonly ?? false,
   });
-  db.pragma("foreign_keys = ON");
-  db.pragma("busy_timeout = 5000");
-  if (!(options.readonly ?? false)) db.pragma("journal_mode = WAL");
-  if (options.migrate ?? !(options.readonly ?? false)) migrate(db);
-  return db;
+  try {
+    db.pragma("foreign_keys = ON");
+    db.pragma("busy_timeout = 5000");
+    if (!(options.readonly ?? false)) db.pragma("journal_mode = WAL");
+    if (options.migrate ?? !(options.readonly ?? false)) {
+      migrate(db);
+    } else {
+      const current = schemaVersion(db);
+      invariant(
+        current === SQL_SCHEMA_VERSION,
+        "SCHEMA_VERSION_MISMATCH",
+        `Expected SQL schema ${SQL_SCHEMA_VERSION}, found ${current}.`,
+      );
+    }
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
 }
 
 export function schemaVersion(db: Db): number {
@@ -101,7 +115,24 @@ export function schemaVersion(db: Db): number {
 export function readCheckpoint(db: Db): Checkpoint {
   const row = db.prepare("SELECT state_json FROM checkpoint WHERE singleton = 1").get() as { state_json: string } | undefined;
   invariant(row, "CHECKPOINT_MISSING", "The checkpoint row is missing.");
-  return checkpointSchema.parse(JSON.parse(row.state_json));
+  let raw: unknown;
+  try {
+    raw = JSON.parse(row.state_json);
+  } catch {
+    throw new AmanuensisError("CORRUPT_CHECKPOINT", "The checkpoint contains invalid JSON.");
+  }
+  const version = (raw as { checkpointVersion?: unknown } | null)?.checkpointVersion;
+  if (version !== CHECKPOINT_VERSION) {
+    throw new AmanuensisError(
+      "UNSUPPORTED_CHECKPOINT_VERSION",
+      `Cannot read checkpoint version ${String(version)}.`,
+    );
+  }
+  const result = checkpointSchema.safeParse(raw);
+  if (!result.success) {
+    throw new AmanuensisError("CORRUPT_CHECKPOINT", `The checkpoint is malformed: ${z.prettifyError(result.error)}`);
+  }
+  return result.data;
 }
 
 export function readEvents(db: Db): Event[] {
@@ -164,6 +195,13 @@ function crash(options: ExecuteOptions, point: CrashPoint): void {
 }
 
 export function executeCommand(db: Db, external: unknown, options: ExecuteOptions = {}): Receipt {
+  const proposedAction = (external as { action?: { type?: unknown; learnerAuthorized?: unknown } } | null)?.action;
+  if (proposedAction?.type === "resolve" && proposedAction.learnerAuthorized !== true) {
+    throw new AmanuensisError(
+      "LEARNER_AUTHORIZATION_REQUIRED",
+      "Resolving a seam requires explicit learnerAuthorized: true.",
+    );
+  }
   const command = commandSchema.parse(external);
   const hash = requestHash(command);
   const now = options.now ?? (() => new Date().toISOString());
@@ -224,9 +262,6 @@ export function executeCommand(db: Db, external: unknown, options: ExecuteOption
     return receipt;
   } catch (error) {
     if (!committed && db.inTransaction) db.exec("ROLLBACK");
-    if (error instanceof z.ZodError) {
-      throw new AmanuensisError("INVALID_EXTERNAL_JSON", z.prettifyError(error));
-    }
     throw error;
   }
 }

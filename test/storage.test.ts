@@ -70,6 +70,81 @@ test("older schema fixture migrates forward using plain SQL", () => {
   db.close();
 });
 
+test("migration failure rolls back all DDL and leaves the prior schema version intact", () => {
+  const path = join(tempDir(), "migration-failure.sqlite");
+  const raw = new Database(path);
+  raw.exec(readFileSync(resolve(projectRoot, "fixtures/older-schema-v1.sql"), "utf8"));
+  raw.exec(`
+    CREATE TABLE migration_collision (id INTEGER PRIMARY KEY);
+    CREATE INDEX events_command_id_idx ON migration_collision(id);
+  `);
+  raw.close();
+
+  assert.throws(() => openDatabase(path), /already exists/);
+
+  const inspected = new Database(path, { readonly: true });
+  assert.equal(
+    (inspected.prepare("SELECT MAX(version) AS version FROM schema_migrations").get() as { version: number }).version,
+    1,
+  );
+  assert.equal(
+    inspected.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='command_receipts'").get(),
+    undefined,
+  );
+  inspected.close();
+});
+
+test("migration preserves a populated version-1 history and replayed checkpoint", () => {
+  const path = join(tempDir(), "history-v1.sqlite");
+  let db = openDatabase(path);
+  ["01-hold-ac.json", "02-descend-integers.json", "03-descend-sign.json", "04-pause-visual.json"]
+    .forEach((name, index) => executeCommand(db, fixture(name), {
+      now: () => `2026-01-01T00:00:0${index + 1}.000Z`,
+    }));
+  const baseline = readCheckpoint(db);
+  db.close();
+
+  const downgraded = new Database(path);
+  downgraded.exec(`
+    DROP INDEX events_command_id_idx;
+    DROP TABLE command_receipts;
+    DELETE FROM schema_migrations WHERE version = 2;
+  `);
+  downgraded.close();
+
+  db = openDatabase(path);
+  assert.equal(schemaVersion(db), 2);
+  assert.deepEqual(readCheckpoint(db), baseline);
+  assert.deepEqual(rebuildCheckpoint(db), baseline);
+  db.close();
+});
+
+test("read-only access rejects unsupported SQL and checkpoint versions explicitly", () => {
+  const sqlPath = join(tempDir(), "future-sql.sqlite");
+  let db = openDatabase(sqlPath);
+  db.prepare("INSERT INTO schema_migrations(version, name, applied_at) VALUES (3, '003_future.sql', ?)")
+    .run("2026-01-01T00:00:00.000Z");
+  db.close();
+  assert.throws(
+    () => openDatabase(sqlPath, { readonly: true, migrate: false }),
+    (error: unknown) => error instanceof Error
+      && "code" in error
+      && error.code === "SCHEMA_VERSION_MISMATCH",
+  );
+
+  const checkpointPath = join(tempDir(), "future-checkpoint.sqlite");
+  db = openDatabase(checkpointPath);
+  db.prepare("UPDATE checkpoint SET checkpoint_version = 2, state_json = ? WHERE singleton = 1")
+    .run(JSON.stringify({ checkpointVersion: 2 }));
+  assert.throws(
+    () => readCheckpoint(db),
+    (error: unknown) => error instanceof Error
+      && "code" in error
+      && error.code === "UNSUPPORTED_CHECKPOINT_VERSION",
+  );
+  db.close();
+});
+
 test("event replay rebuilds an identical checkpoint and rejects unknown versions", async () => {
   const dir = tempDir();
   const sourcePath = join(dir, "source.sqlite");

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import Database from "better-sqlite3";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { z } from "zod";
@@ -76,7 +77,15 @@ async function main(): Promise<void> {
     const crashPoint = crashValue === undefined
       ? undefined
       : z.enum(["before-commit", "after-commit"]).parse(crashValue) as CrashPoint;
-    const command: unknown = JSON.parse(readFileSync(commandPath, "utf8"));
+    let command: unknown;
+    try {
+      command = JSON.parse(readFileSync(commandPath, "utf8"));
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        throw new AmanuensisError("INVALID_EXTERNAL_JSON", "The command file does not contain valid JSON.");
+      }
+      throw error;
+    }
     const db = openDatabase(dbPath);
     try {
       const receipt = executeCommand(db, command, {
@@ -140,6 +149,8 @@ main().catch((error: unknown) => {
     ? { code: error.code, message: error.message }
     : error instanceof z.ZodError
       ? { code: "INVALID_EXTERNAL_JSON", message: z.prettifyError(error) }
+      : error instanceof Database.SqliteError
+        ? { code: "PERSISTENCE_FAILURE", message: error.message }
       : { code: "UNEXPECTED", message: error instanceof Error ? error.message : String(error) };
   process.stderr.write(`${JSON.stringify(payload)}\n`);
   process.exitCode = 1;
