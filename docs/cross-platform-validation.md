@@ -4,7 +4,9 @@
 
 **Target milestone:** v0.2.0
 
-**Validated source revision:** `630acd3`
+**Validated source revisions:** local clean checkout `630acd3`; hosted CI `6492059`
+
+**Hosted run:** [GitHub Actions run 48353077980](https://github.com/nbjohnst/amanuensis/actions/runs/48353077980)
 
 This report distinguishes executed results from planned CI coverage. Package metadata or an available native prebuild is not treated as proof that a platform passes.
 
@@ -12,11 +14,23 @@ This report distinguishes executed results from planned CI coverage. Package met
 
 | Platform | Clean checkout | `npm ci` | Build | Tests | 12-step fixture | Reopen | Export consumer | Replay | Status |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| macOS 14 arm64 | Pass | Pass | Pass | Pass | Pass | Pass | Pass | Pass | Verified locally |
-| Linux x64 | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Pending CI runner |
-| Windows x64 | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Pending CI runner |
+| macOS arm64 | Pass | Pass | Pass | 15/15 | Pass | Pass | Pass | Pass | Verified locally and in hosted CI |
+| Linux x64 | Pass | Pass | Pass | 15/15 | Pass | Pass | Pass | Pass | Verified in hosted CI |
+| Windows x64 | Pass | Pass | Pass | 15/15 | Pass | Pass | Pass | Pass | Verified in hosted CI |
 
-The cross-platform acceptance criterion is not complete until Linux x64 and Windows x64 have executed successfully. This document must be updated with CI run links or failure details when those runs occur.
+The three-platform cross-platform acceptance criterion passed. The hosted workflow checked out commit `6492059c61416b5dbf43404d420e541c4e9ae072`, installed the lockfile, built strict TypeScript, ran all 15 tests, and completed the twelve-step acceptance validation on every matrix job.
+
+## Hosted GitHub Actions execution
+
+Run [48353077980](https://github.com/nbjohnst/amanuensis/actions/runs/48353077980) started at 2026-12-09 16:45:30 UTC and completed successfully at 16:47:12 UTC.
+
+| Job | Observed runtime | Tests | Acceptance | Result |
+|---|---|---:|---|---|
+| [Linux x64](https://github.com/nbjohnst/amanuensis/actions/runs/48353077980/job/148478687318) | Node 26.14.0, `linux`, `x64` | 15 passed, 0 failed | Passed | Success |
+| [Windows x64](https://github.com/nbjohnst/amanuensis/actions/runs/48353077980/job/148478686781) | Node 26.14.0, `win32`, `x64` | 15 passed, 0 failed | Passed | Success |
+| [macOS arm64](https://github.com/nbjohnst/amanuensis/actions/runs/48353077980/job/148478687645) | Node 26.14.0, `darwin`, `arm64` | 15 passed, 0 failed | Passed | Success |
+
+Every job also passed `npm ci`, the explicit TypeScript build, the complete `node:test` suite, the independent export-consumer check, database close/reopen recovery, and event replay equivalence. This verifies `better-sqlite3` 13.2.0 on the three recorded Node/platform/architecture combinations.
 
 ## macOS arm64 execution
 
@@ -77,20 +91,11 @@ Every command completed successfully. Closing and reopening between commands pre
 
 ## Linux x64 status
 
-Not executed locally. The development machine has no Docker, Podman, Colima, Lima, Multipass, or Linux virtual-machine runner. The repository also had no configured Git remote at the time of this report, so a hosted GitHub Actions runner could not yet execute the job.
-
-The CI matrix must execute the same lockfile install, build, automated suite, twelve-step scenario, reopen check, export validation, and replay validation on the configured `ubuntu-24.04` x64 runner.
+Verified using the configured `ubuntu-24.04` hosted runner. The job reported `linux`/`x64`, installed `better-sqlite3` 13.2.0 under Node 26.14.0, passed all 15 tests, and completed the full acceptance runner without native binding, path, process, or SQLite lifecycle failures.
 
 ## Windows x64 status
 
-Not executed locally. No Windows host or virtual-machine runner is available. The CI matrix must execute the same validation on the configured `windows-2025` x64 runner using platform-neutral npm scripts rather than POSIX shell loops.
-
-Special attention is required for:
-
-- the Node 26 native ABI used by `better-sqlite3`;
-- path handling in CLI and validation scripts;
-- SQLite file closing before backup or cleanup;
-- child-process exit-code assertions in crash tests.
+Verified using the configured `windows-2025` hosted runner. The job reported `win32`/`x64`, installed `better-sqlite3` 13.2.0 under Node 26.14.0, passed all 15 tests, and completed the full acceptance runner. The result covers the platform-neutral path handling, child-process exit assertions, SQLite close/reopen lifecycle, backup, export, and replay paths exercised by the suite.
 
 ## Reproduction command
 
@@ -105,6 +110,6 @@ The platform-neutral `validate` script runs the same acceptance path locally and
 
 ## Limitations
 
-- Only macOS arm64 has an executed result in this revision of the report.
-- No claim is made about Linux or Windows compatibility until hosted jobs complete.
+- The Linux and Windows results are from ephemeral GitHub-hosted runners rather than separately managed long-lived machines.
+- Only the recorded Node 26.14.0 and operating-system architectures are claimed; other Node versions and architectures remain untested.
 - GitHub branch protection and release publication are outside this validation and have not been changed.
