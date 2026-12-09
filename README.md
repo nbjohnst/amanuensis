@@ -106,4 +106,4 @@ One transaction commits the ordered event, checkpoint projection, and receipt. E
 
 There is no GUI, Android client, service, graph database, live model adapter, or Rust component. Models can propose command JSON but cannot write SQLite directly.
 
-The two-model fresh-chat handoff is a manual check and is not performed by the automated suite. Give the same `.demo/export.json` to two fresh model chats and ask each for the active prompt, ordered ancestors, and next action; record that result separately.
+The two-model fresh-chat handoff remains a manual check rather than part of the automated suite. It was performed on December 9, 2026 with fresh Google Gemini and OpenAI ChatGPT conversations, followed by a real command-mediated transition and re-export. See [`docs/handoff-validation.md`](docs/handoff-validation.md) for the results, limitations, and discrepancies.
