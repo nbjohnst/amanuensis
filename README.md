@@ -32,6 +32,8 @@ The suite uses `node:test`. It includes real child-process termination before co
 
 GitHub Actions is configured to run the same checks on Linux x64, Windows x64, and macOS arm64. See [`docs/cross-platform-validation.md`](docs/cross-platform-validation.md) for executed results and current limitations. The transaction, replay, and rejection guarantees are detailed in [`docs/recovery.md`](docs/recovery.md), and stable CLI failure codes are listed in [`docs/diagnostics.md`](docs/diagnostics.md).
 
+Version 0.2.0 has completed its release-candidate validation but has not been tagged or published. See [`docs/v0.2.0-release-readiness.md`](docs/v0.2.0-release-readiness.md) for the integrity evidence, candidate CI results, compatibility status, and remaining limitations.
+
 ## Deepest-detour restart demo
 
 ```sh
