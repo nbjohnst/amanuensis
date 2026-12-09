@@ -6,3 +6,15 @@ dist/
 *.sqlite-wal
 *.sqlite-journal
 coverage/
+
+# Local credentials and environment configuration
+.env
+.env.*
+!.env.example
+credentials.json
+credentials.*.json
+service-account*.json
+*.pem
+*.key
+*.p12
+*.pfx
