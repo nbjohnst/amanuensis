@@ -30,7 +30,7 @@ The suite uses `node:test`. It includes real child-process termination before co
 
 `npm run acceptance` executes all twelve AC-method fixtures through separate CLI processes, verifies the revision-4 restart, completes revision 12, validates a standalone export, and compares a replayed checkpoint with the original. `npm run validate` runs the build, automated tests, and that acceptance runner in one platform-neutral command.
 
-GitHub Actions is configured to run the same checks on Linux x64, Windows x64, and macOS arm64. See [`docs/cross-platform-validation.md`](docs/cross-platform-validation.md) for executed results and current limitations. The transaction, replay, and rejection guarantees are detailed in [`docs/recovery.md`](docs/recovery.md).
+GitHub Actions is configured to run the same checks on Linux x64, Windows x64, and macOS arm64. See [`docs/cross-platform-validation.md`](docs/cross-platform-validation.md) for executed results and current limitations. The transaction, replay, and rejection guarantees are detailed in [`docs/recovery.md`](docs/recovery.md), and stable CLI failure codes are listed in [`docs/diagnostics.md`](docs/diagnostics.md).
 
 ## Deepest-detour restart demo
 

@@ -256,6 +256,19 @@ Retry the exact same command JSON with the same command ID.
 
 Do not coerce or guess. The engine and consumer explicitly reject unknown event or export versions and malformed JSON. Preserve the failing input for diagnosis and use software that declares support for its version.
 
+### Machine-readable diagnostics
+
+The CLI error object has a stable `code`; do not branch on message text. Important categories include:
+
+- `INVALID_EXTERNAL_JSON` and `LEARNER_AUTHORIZATION_REQUIRED`: correct the proposal rather than retrying it unchanged;
+- `STALE_REVISION`: reload authoritative state and re-evaluate the proposed operation;
+- deterministic transition codes such as `PAUSED`, `NOT_ACTIVE_CHILD`, and `WRONG_EVIDENCE_FRAME`: the proposal was rejected without mutation;
+- `SCHEMA_VERSION_MISMATCH`, `UNSUPPORTED_CHECKPOINT_VERSION`, and `UNKNOWN_EVENT_VERSION`: stop and use compatible software;
+- `CORRUPT_CHECKPOINT`, `CORRUPT_EVENT_RECORD`, and `EVENT_RECORD_MISMATCH`: stop reconstruction and preserve the failing data;
+- `PERSISTENCE_FAILURE`: an SQLite operation failed rather than a learning transition being rejected.
+
+An identical retry of an already committed command succeeds with its original receipt. It is not reported as an error and must not be interpreted as a second state transition. See `docs/diagnostics.md` for the complete operational contract.
+
 ## 10. Fresh-LLM continuation protocol
 
 Given this specification and one export:

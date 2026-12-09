@@ -34,6 +34,12 @@ Unknown event versions produce `UNKNOWN_EVENT_VERSION`. Invalid or incomplete pa
 
 The replay acceptance check operates on a database backup, replaces only that copy's checkpoint, reconstructs it from events, and compares the resulting authoritative learning state with the original export.
 
+## Migration safety
+
+Each plain SQL migration and its `schema_migrations` record execute inside one `BEGIN IMMEDIATE` transaction. A failing DDL statement rolls back the entire migration, including earlier DDL in that file, and leaves the prior schema version recorded. Opening a database closes the connection before propagating a migration or compatibility failure.
+
+Automated coverage migrates a populated version-1 database, verifies that its checkpoint and event history survive unchanged, then rebuilds the same checkpoint from those migrated events. A separate injected DDL-name conflict proves that a failed version-2 migration leaves no partially created command-receipt table. Read-only commands also verify SQL schema version 2 rather than silently inspecting a future schema.
+
 ## Export validation
 
 The independent read-only consumer uses its own strict Zod definitions and rejects malformed, incomplete, extra-field, or unsupported-version JSON. After structural validation, it also verifies:
@@ -63,6 +69,10 @@ Consumer rejection is read-only and therefore cannot alter SQLite. There is deli
 - unknown, malformed, incomplete, and column-inconsistent event rejection;
 - unchanged checkpoint projection after failed replay;
 - replay/export equivalence from a copied database;
-- migration from the older SQL fixture.
+- migration from the older SQL fixture;
+- atomic rollback of a failed SQL migration;
+- preservation and replay of a populated history after migration;
+- explicit rejection of unsupported SQL and checkpoint versions;
+- stable CLI diagnostics followed by fresh-process state verification.
 
 These tests protect deterministic recovery from supported process failures and controlled data rejection. They do not claim recovery from arbitrary storage-device failure, hostile direct database editing, or an operating-system failure that violates SQLite's durability guarantees.

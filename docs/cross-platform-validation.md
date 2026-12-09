@@ -4,7 +4,7 @@
 
 **Target milestone:** v0.2.0
 
-**Validated source revision:** `175150a`
+**Validated source revision:** `630acd3`
 
 This report distinguishes executed results from planned CI coverage. Package metadata or an available native prebuild is not treated as proof that a platform passes.
 
@@ -37,8 +37,7 @@ The repository was cloned to a new temporary directory with local hardlink optim
 git clone --no-local . <temporary-directory>/repo
 cd <temporary-directory>/repo
 npm ci
-npm run build
-npm test
+npm run validate
 ```
 
 No `node_modules`, `dist`, `.demo`, or SQLite files were copied from the development checkout.
@@ -46,13 +45,13 @@ No `node_modules`, `dist`, `.demo`, or SQLite files were copied from the develop
 ### Automated result
 
 ```text
-tests 8
-pass 8
+tests 15
+pass 15
 fail 0
-duration 755 ms
+duration 864 ms
 ```
 
-The suite included actual child-process death before commit and after commit/before acknowledgment, command retry behavior, stale and illegal transitions, schema migration, event replay, and unknown event-version rejection.
+The suite included actual child-process death before commit and after commit/before acknowledgment, command retry behavior, stable diagnostic codes, stale and illegal transitions, atomic migration rollback, populated-history migration and replay, export corruption rejection, event replay, and unknown format-version rejection.
 
 ### Twelve-step acceptance result
 
@@ -80,11 +79,11 @@ Every command completed successfully. Closing and reopening between commands pre
 
 Not executed locally. The development machine has no Docker, Podman, Colima, Lima, Multipass, or Linux virtual-machine runner. The repository also had no configured Git remote at the time of this report, so a hosted GitHub Actions runner could not yet execute the job.
 
-The CI matrix must execute the same lockfile install, build, automated suite, twelve-step scenario, reopen check, export validation, and replay validation on `ubuntu-latest`.
+The CI matrix must execute the same lockfile install, build, automated suite, twelve-step scenario, reopen check, export validation, and replay validation on the configured `ubuntu-24.04` x64 runner.
 
 ## Windows x64 status
 
-Not executed locally. No Windows host or virtual-machine runner is available. The CI matrix must execute the same validation on `windows-latest` using platform-neutral npm scripts rather than POSIX shell loops.
+Not executed locally. No Windows host or virtual-machine runner is available. The CI matrix must execute the same validation on the configured `windows-2025` x64 runner using platform-neutral npm scripts rather than POSIX shell loops.
 
 Special attention is required for:
 
