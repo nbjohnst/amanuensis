@@ -6,6 +6,14 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { AmanuensisError, invariant } from "./errors.js";
 import {
+  commandV2Schema,
+  eventV2Schema,
+  type CaptureLedger,
+  type CommandV2,
+  type EventV2,
+} from "./history-schema.js";
+import { applyEventV2Operation, replayLedger, type AnyEvent } from "./history.js";
+import {
   CHECKPOINT_VERSION,
   EVENT_VERSION,
   checkpointSchema,
@@ -17,9 +25,9 @@ import {
   type Event,
   type Receipt,
 } from "./schema.js";
-import { applyAction, replayEvents } from "./state.js";
+import { applyAction } from "./state.js";
 
-export const SQL_SCHEMA_VERSION = 2 as const;
+export const SQL_SCHEMA_VERSION = 3 as const;
 
 type Db = Database.Database;
 
@@ -42,7 +50,9 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
-function requestHash(command: Command): string {
+type AnyCommand = Command | CommandV2;
+
+function requestHash(command: AnyCommand): string {
   return createHash("sha256").update(canonicalJson(command)).digest("hex");
 }
 
@@ -135,7 +145,7 @@ export function readCheckpoint(db: Db): Checkpoint {
   return result.data;
 }
 
-export function readEvents(db: Db): Event[] {
+export function readEvents(db: Db): AnyEvent[] {
   const rows = db.prepare(`
     SELECT sequence, event_id, command_id, revision, event_version, event_type, occurred_at, payload_json
     FROM events
@@ -159,12 +169,20 @@ export function readEvents(db: Db): Event[] {
     }
 
     const payloadVersion = (raw as { eventVersion?: unknown } | null)?.eventVersion;
-    if (row.event_version !== EVENT_VERSION || payloadVersion !== EVENT_VERSION) {
-      const version = payloadVersion !== EVENT_VERSION ? payloadVersion : row.event_version;
+    const supported = (value: unknown): value is 1 | 2 => value === 1 || value === 2;
+    if (!supported(row.event_version) || !supported(payloadVersion)) {
+      const version = !supported(payloadVersion) ? payloadVersion : row.event_version;
       throw new AmanuensisError("UNKNOWN_EVENT_VERSION", `Cannot read event version ${String(version)}.`);
     }
+    invariant(
+      row.event_version === payloadVersion,
+      "EVENT_RECORD_MISMATCH",
+      `Event sequence ${row.sequence} version does not match its indexed column.`,
+    );
 
-    const result = eventSchema.safeParse(raw);
+    const result = payloadVersion === EVENT_VERSION
+      ? eventSchema.safeParse(raw)
+      : eventV2Schema.safeParse(raw);
     if (!result.success) {
       throw new AmanuensisError(
         "CORRUPT_EVENT_RECORD",
@@ -172,12 +190,13 @@ export function readEvents(db: Db): Event[] {
       );
     }
 
-    const event = result.data;
+    const event = result.data as AnyEvent;
+    const eventType = event.eventVersion === 1 ? event.action.type : event.operation.type;
     const columnsMatch = event.eventId === row.event_id
       && event.commandId === row.command_id
       && event.revision === row.revision
       && event.eventVersion === row.event_version
-      && event.action.type === row.event_type
+      && eventType === row.event_type
       && event.occurredAt === row.occurred_at;
     invariant(
       columnsMatch,
@@ -186,6 +205,10 @@ export function readEvents(db: Db): Event[] {
     );
     return event;
   });
+}
+
+export function readCaptureLedger(db: Db): CaptureLedger {
+  return replayLedger(readEvents(db)).captureLedger;
 }
 
 function crash(options: ExecuteOptions, point: CrashPoint): void {
@@ -202,7 +225,14 @@ export function executeCommand(db: Db, external: unknown, options: ExecuteOption
       "Resolving a seam requires explicit learnerAuthorized: true.",
     );
   }
-  const command = commandSchema.parse(external);
+  const commandVersion = (external as { commandVersion?: unknown } | null)?.commandVersion;
+  const command: AnyCommand = commandVersion === 1
+    ? commandSchema.parse(external)
+    : commandVersion === 2
+      ? commandV2Schema.parse(external)
+      : (() => {
+        throw new AmanuensisError("UNKNOWN_COMMAND_VERSION", `Cannot execute command version ${String(commandVersion)}.`);
+      })();
   const hash = requestHash(command);
   const now = options.now ?? (() => new Date().toISOString());
   let committed = false;
@@ -224,15 +254,53 @@ export function executeCommand(db: Db, external: unknown, options: ExecuteOption
     invariant(command.expectedRevision === state.revision, "STALE_REVISION", `Expected revision ${command.expectedRevision}, but current revision is ${state.revision}.`);
 
     const occurredAt = now();
-    const next = applyAction(state, command.action, occurredAt);
-    const event: Event = eventSchema.parse({
-      eventVersion: EVENT_VERSION,
-      eventId: `event:${command.commandId}`,
-      commandId: command.commandId,
-      revision: next.revision,
-      occurredAt,
-      action: command.action,
-    });
+    const capability = db.prepare("SELECT enabled FROM engine_capabilities WHERE capability = 'seam_history_v1'")
+      .get() as { enabled: number } | undefined;
+    invariant(capability, "SCHEMA_CAPABILITY_MISSING", "The seam-history capability record is missing.");
+    const historyActive = capability.enabled === 1;
+    let next: Checkpoint;
+    let event: AnyEvent;
+
+    if (command.commandVersion === 1 && !historyActive) {
+      next = applyAction(state, command.action, occurredAt);
+      event = eventSchema.parse({
+        eventVersion: EVENT_VERSION,
+        eventId: `event:${command.commandId}`,
+        commandId: command.commandId,
+        revision: next.revision,
+        occurredAt,
+        action: command.action,
+      });
+    } else {
+      if (command.commandVersion === 1) {
+        invariant(
+          command.action.type !== "hold" && command.action.type !== "descend",
+          "OCCURRENCE_METADATA_REQUIRED",
+          "An H1 ledger requires command version 2 occurrence metadata for hold and descend.",
+        );
+      }
+      const captureLedger = replayLedger(readEvents(db)).captureLedger;
+      const operation = command.commandVersion === 2
+        ? command.action
+        : { type: "legacy-action" as const, action: command.action };
+      const applied = applyEventV2Operation(state, captureLedger, operation, {
+        eventId: `event:${command.commandId}`,
+        revision: state.revision + 1,
+        occurredAt,
+      });
+      next = applied.checkpoint;
+      event = eventV2Schema.parse({
+        eventVersion: 2,
+        eventId: `event:${command.commandId}`,
+        commandId: command.commandId,
+        revision: next.revision,
+        occurredAt,
+        operation,
+      });
+      if (!historyActive) {
+        db.prepare("UPDATE engine_capabilities SET enabled = 1 WHERE capability = 'seam_history_v1'").run();
+      }
+    }
     const receipt: Receipt = receiptSchema.parse({
       receiptVersion: 1,
       commandId: command.commandId,
@@ -244,7 +312,15 @@ export function executeCommand(db: Db, external: unknown, options: ExecuteOption
     db.prepare(`
       INSERT INTO events(event_id, command_id, revision, event_version, event_type, occurred_at, payload_json)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(event.eventId, event.commandId, event.revision, event.eventVersion, event.action.type, event.occurredAt, JSON.stringify(event));
+    `).run(
+      event.eventId,
+      event.commandId,
+      event.revision,
+      event.eventVersion,
+      event.eventVersion === 1 ? event.action.type : event.operation.type,
+      event.occurredAt,
+      JSON.stringify(event),
+    );
     db.prepare(`
       UPDATE checkpoint
       SET checkpoint_version = ?, revision = ?, state_json = ?, updated_at = ?
@@ -268,7 +344,7 @@ export function executeCommand(db: Db, external: unknown, options: ExecuteOption
 
 export function rebuildCheckpoint(db: Db): Checkpoint {
   const events = readEvents(db);
-  const rebuilt = replayEvents(events);
+  const rebuilt = replayLedger(events).checkpoint;
   const lastEvent = events.at(-1);
   const updatedAt = lastEvent?.occurredAt ?? "1970-01-01T00:00:00.000Z";
   db.exec("BEGIN IMMEDIATE");

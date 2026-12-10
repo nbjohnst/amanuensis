@@ -1,0 +1,879 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "commandVersion": {
+      "type": "number",
+      "const": 2
+    },
+    "commandId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "expectedRevision": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "action": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "hold-occurrence"
+            },
+            "frame": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "parentId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "prompt": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "objective": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "knownMisunderstanding": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "abstractionLevel": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "nextAction": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id",
+                "parentId",
+                "prompt",
+                "objective",
+                "knownMisunderstanding",
+                "abstractionLevel",
+                "nextAction"
+              ],
+              "additionalProperties": false
+            },
+            "occurrence": {
+              "type": "object",
+              "properties": {
+                "occurrenceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "conceptId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "frameId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "sessionId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "parentOccurrenceId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "concept": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "parentObjective": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "exactFracture": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "statedDifficulty": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "abstractionLevel": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "provenance": {
+                  "type": "object",
+                  "properties": {
+                    "provenanceVersion": {
+                      "type": "number",
+                      "const": 1
+                    },
+                    "basis": {
+                      "type": "string",
+                      "enum": [
+                        "observed",
+                        "generated",
+                        "inferred"
+                      ]
+                    },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": [
+                        "learner",
+                        "human-tutor",
+                        "tutor-model",
+                        "trusted-host"
+                      ]
+                    },
+                    "sourceId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "provenanceVersion",
+                    "basis",
+                    "sourceType",
+                    "sourceId"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "occurrenceId",
+                "conceptId",
+                "frameId",
+                "sessionId",
+                "parentOccurrenceId",
+                "concept",
+                "parentObjective",
+                "exactFracture",
+                "statedDifficulty",
+                "abstractionLevel",
+                "provenance"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "frame",
+            "occurrence"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "descend-occurrence"
+            },
+            "frame": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "parentId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "prompt": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "objective": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "knownMisunderstanding": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "abstractionLevel": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "nextAction": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id",
+                "parentId",
+                "prompt",
+                "objective",
+                "knownMisunderstanding",
+                "abstractionLevel",
+                "nextAction"
+              ],
+              "additionalProperties": false
+            },
+            "occurrence": {
+              "type": "object",
+              "properties": {
+                "occurrenceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "conceptId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "frameId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "sessionId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "parentOccurrenceId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "concept": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "parentObjective": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "exactFracture": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "statedDifficulty": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "abstractionLevel": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "provenance": {
+                  "type": "object",
+                  "properties": {
+                    "provenanceVersion": {
+                      "type": "number",
+                      "const": 1
+                    },
+                    "basis": {
+                      "type": "string",
+                      "enum": [
+                        "observed",
+                        "generated",
+                        "inferred"
+                      ]
+                    },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": [
+                        "learner",
+                        "human-tutor",
+                        "tutor-model",
+                        "trusted-host"
+                      ]
+                    },
+                    "sourceId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "provenanceVersion",
+                    "basis",
+                    "sourceType",
+                    "sourceId"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "occurrenceId",
+                "conceptId",
+                "frameId",
+                "sessionId",
+                "parentOccurrenceId",
+                "concept",
+                "parentObjective",
+                "exactFracture",
+                "statedDifficulty",
+                "abstractionLevel",
+                "provenance"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "frame",
+            "occurrence"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "record-micro-loop-entry"
+            },
+            "entry": {
+              "type": "object",
+              "properties": {
+                "entryId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "occurrenceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "loopId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "parentLoopId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "attemptId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "phase": {
+                  "type": "string",
+                  "enum": [
+                    "identify",
+                    "decompose",
+                    "buttress",
+                    "verify",
+                    "reintegrate"
+                  ]
+                },
+                "contentType": {
+                  "type": "string",
+                  "enum": [
+                    "explanation",
+                    "analogy",
+                    "exercise",
+                    "learner-response",
+                    "assessment",
+                    "uncertainty",
+                    "other"
+                  ]
+                },
+                "exactContent": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "evidenceId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "outcomes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "recognition",
+                      "prompted-correctness",
+                      "independent-application",
+                      "independent-explanation",
+                      "reconstruction",
+                      "delayed-retention"
+                    ]
+                  }
+                },
+                "provenance": {
+                  "type": "object",
+                  "properties": {
+                    "provenanceVersion": {
+                      "type": "number",
+                      "const": 1
+                    },
+                    "basis": {
+                      "type": "string",
+                      "enum": [
+                        "observed",
+                        "generated",
+                        "inferred"
+                      ]
+                    },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": [
+                        "learner",
+                        "human-tutor",
+                        "tutor-model",
+                        "trusted-host"
+                      ]
+                    },
+                    "sourceId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "provenanceVersion",
+                    "basis",
+                    "sourceType",
+                    "sourceId"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "entryId",
+                "occurrenceId",
+                "loopId",
+                "parentLoopId",
+                "attemptId",
+                "phase",
+                "contentType",
+                "exactContent",
+                "evidenceId",
+                "outcomes",
+                "provenance"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "entry"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "record-evidence-and-micro-loop-entry"
+            },
+            "evidence": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "frameId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "itemVersion": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "exactItem": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "response": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "assistance": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "hint",
+                    "worked-example",
+                    "prompted"
+                  ]
+                },
+                "rubricVersion": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "assessment": {
+                  "type": "object",
+                  "properties": {
+                    "factoring": {
+                      "type": "string",
+                      "enum": [
+                        "correct",
+                        "incorrect",
+                        "not-applicable"
+                      ]
+                    },
+                    "explanation": {
+                      "type": "string",
+                      "enum": [
+                        "correct",
+                        "incorrect",
+                        "not-applicable"
+                      ]
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "qualifying",
+                        "non-qualifying"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "factoring",
+                    "explanation",
+                    "outcome"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "frameId",
+                "itemVersion",
+                "exactItem",
+                "response",
+                "assistance",
+                "rubricVersion",
+                "assessment"
+              ],
+              "additionalProperties": false
+            },
+            "entry": {
+              "type": "object",
+              "properties": {
+                "entryId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "occurrenceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "loopId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "parentLoopId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "attemptId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "phase": {
+                  "type": "string",
+                  "enum": [
+                    "identify",
+                    "decompose",
+                    "buttress",
+                    "verify",
+                    "reintegrate"
+                  ]
+                },
+                "contentType": {
+                  "type": "string",
+                  "enum": [
+                    "explanation",
+                    "analogy",
+                    "exercise",
+                    "learner-response",
+                    "assessment",
+                    "uncertainty",
+                    "other"
+                  ]
+                },
+                "exactContent": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "evidenceId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "outcomes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "recognition",
+                      "prompted-correctness",
+                      "independent-application",
+                      "independent-explanation",
+                      "reconstruction",
+                      "delayed-retention"
+                    ]
+                  }
+                },
+                "provenance": {
+                  "type": "object",
+                  "properties": {
+                    "provenanceVersion": {
+                      "type": "number",
+                      "const": 1
+                    },
+                    "basis": {
+                      "type": "string",
+                      "enum": [
+                        "observed",
+                        "generated",
+                        "inferred"
+                      ]
+                    },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": [
+                        "learner",
+                        "human-tutor",
+                        "tutor-model",
+                        "trusted-host"
+                      ]
+                    },
+                    "sourceId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "provenanceVersion",
+                    "basis",
+                    "sourceType",
+                    "sourceId"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "entryId",
+                "occurrenceId",
+                "loopId",
+                "parentLoopId",
+                "attemptId",
+                "phase",
+                "contentType",
+                "exactContent",
+                "evidenceId",
+                "outcomes",
+                "provenance"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "evidence",
+            "entry"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "required": [
+    "commandVersion",
+    "commandId",
+    "expectedRevision",
+    "action"
+  ],
+  "additionalProperties": false,
+  "$id": "https://amanuensis.local/schemas/command.v2.schema.json",
+  "title": "Amanuensis command v2"
+}
