@@ -105,7 +105,13 @@ node dist/src/history-consumer.js <history-export.json>
 
 Export v2 contains checkpoint v1, its active projection, capture ledger v1, and the original event revision, event ID, commit timestamp, source provenance, evidence references, outcomes, and exact instructional content for each captured record. It remains read-only; H1 adds no JSON-to-SQLite import.
 
-Export v1 and its independent consumer remain frozen for historical schema-2 handoffs. The explicit `--format-version 2` path is required for schema-3 seam history.
+Export v1 and its independent consumer remain frozen for historical schema-2 handoffs. A schema-3 database cannot be exported as version 1: the CLI returns `EXPORT_SQL_SCHEMA_INCOMPATIBLE` instead of misreporting the SQL schema. Export and replay-copy default to version 2 on this branch; `--format-version 2` may still be supplied explicitly.
+
+## Instructional-history integrity
+
+Ordinary micro-loop capture is permitted only for the active, unpaused occurrence. H1 does not provide a retrospective-annotation operation. An inactive occurrence produces `INACTIVE_OCCURRENCE`, and a paused active occurrence produces `PAUSED`; both leave authoritative state unchanged.
+
+When an entry links evidence, an observed learner-response entry must exactly equal the recorded evidence response. Assisted evidence cannot carry `independent-application` or `independent-explanation`, and unassisted evidence cannot carry `prompted-correctness`. The writer, mixed-version replay, and independent export-v2 consumer all enforce these consistency rules.
 
 ## Acceptance fixture
 

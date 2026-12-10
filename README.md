@@ -102,8 +102,10 @@ Create the versioned JSON handoff and validate it with the independent read-only
 
 ```sh
 npm run export:demo
-node dist/src/consumer.js .demo/export.json
+node dist/src/history-consumer.js .demo/export.json
 ```
+
+On SQL schema 3, export and replay-copy default to export version 2. The frozen export-v1 path accepts only an actual schema-2 database and fails explicitly rather than labeling a schema-3 database as schema 2.
 
 Rebuild a checkpoint from ordered events in a SQLite backup and export the rebuilt copy:
 
@@ -111,7 +113,8 @@ Rebuild a checkpoint from ordered events in a SQLite backup and export the rebui
 node dist/src/cli.js replay-copy \
   --db .demo/amanuensis.sqlite \
   --copy .demo/replayed.sqlite \
-  --out .demo/replayed-export.json
+  --out .demo/replayed-export.json \
+  --format-version 2
 ```
 
 The automated replay test deliberately replaces the copied checkpoint, rebuilds it from events, and compares the complete rebuilt export with the original using one fixed export timestamp. Unknown, malformed, incomplete, and internally inconsistent event records are rejected before the checkpoint is updated.

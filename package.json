@@ -22,7 +22,7 @@
     "validate": "npm run build && npm run schemas:check && node --test dist/test/*.test.js && npm run acceptance:run && npm run history:acceptance:run",
     "ci:summary": "node scripts/ci-summary.mjs",
     "demo": "npm run build && node scripts/demo.mjs",
-    "export:demo": "node dist/src/cli.js export --db .demo/amanuensis.sqlite --out .demo/export.json"
+    "export:demo": "node dist/src/cli.js export --db .demo/amanuensis.sqlite --out .demo/export.json --format-version 2"
   },
   "dependencies": {
     "better-sqlite3": "13.2.0",

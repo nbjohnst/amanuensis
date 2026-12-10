@@ -9,7 +9,14 @@ import {
   type MicroLoopEntryInput,
   type SeamOccurrenceInput,
 } from "./history-schema.js";
-import { eventSchema, checkpointSchema, type Action, type Checkpoint, type Event } from "./schema.js";
+import {
+  eventSchema,
+  checkpointSchema,
+  type Action,
+  type Checkpoint,
+  type Evidence,
+  type Event,
+} from "./schema.js";
 import { applyAction, initialCheckpoint } from "./state.js";
 
 export type AnyEvent = Event | EventV2;
@@ -101,6 +108,12 @@ function addEntry(
   invariant(!ledger.entries.some((item) => item.entryId === input.entryId), "DUPLICATE_MICRO_LOOP_ENTRY", `Entry ${input.entryId} already exists.`);
   const occurrence = ledger.occurrences.find((item) => item.occurrenceId === input.occurrenceId);
   invariant(occurrence, "OCCURRENCE_NOT_FOUND", `Occurrence ${input.occurrenceId} does not exist.`);
+  invariant(
+    state.activeFrameId === occurrence.frameId,
+    "INACTIVE_OCCURRENCE",
+    `Occurrence ${input.occurrenceId} is not the active learning frame.`,
+  );
+  invariant(state.pause === null, "PAUSED", "Resume the paused study before recording instructional history.");
 
   const sameLoopEntries = ledger.entries.filter((item) => item.loopId === input.loopId);
   for (const item of sameLoopEntries) {
@@ -122,6 +135,7 @@ function addEntry(
     const evidence = state.evidence.find((item) => item.id === input.evidenceId);
     invariant(evidence, "EVIDENCE_NOT_FOUND", `Evidence ${input.evidenceId} does not exist.`);
     invariant(evidence.frameId === occurrence.frameId, "CROSS_OCCURRENCE_EVIDENCE", "Linked evidence must belong to the occurrence frame.");
+    assertEvidenceEntryConsistency(input, evidence);
   }
 
   ledger.entries.push({
@@ -130,6 +144,30 @@ function addEntry(
     eventRevision: metadata.revision,
     recordedAt: metadata.occurredAt,
   });
+}
+
+function assertEvidenceEntryConsistency(input: MicroLoopEntryInput, evidence: Evidence): void {
+  if (input.contentType === "learner-response") {
+    invariant(
+      input.exactContent === evidence.response,
+      "EVIDENCE_RESPONSE_MISMATCH",
+      "A learner-response entry must exactly match its linked evidence response.",
+    );
+  }
+
+  const hasIndependentOutcome = input.outcomes.some(
+    (outcome) => outcome === "independent-application" || outcome === "independent-explanation",
+  );
+  invariant(
+    evidence.assistance === "none" || !hasIndependentOutcome,
+    "OUTCOME_ASSISTANCE_MISMATCH",
+    "Assisted evidence cannot support an independent instructional outcome.",
+  );
+  invariant(
+    evidence.assistance !== "none" || !input.outcomes.includes("prompted-correctness"),
+    "OUTCOME_ASSISTANCE_MISMATCH",
+    "Unassisted evidence cannot be labeled as prompted correctness.",
+  );
 }
 
 function applyLegacyAction(

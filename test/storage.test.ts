@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, test } from "node:test";
-import { createExport } from "../src/export.js";
+import { createHistoryExport } from "../src/export.js";
 import { executeCommand, openDatabase, readCheckpoint, readEvents, rebuildCheckpoint, schemaVersion } from "../src/storage.js";
 import { fixture, projectRoot } from "./helpers.js";
 
@@ -158,7 +158,7 @@ test("event replay rebuilds an identical checkpoint and rejects unknown versions
   names.forEach((name, index) => executeCommand(source, fixture(name), {
     now: () => `2026-01-01T00:00:${String(index + 1).padStart(2, "0")}.000Z`,
   }));
-  const original = createExport(source, () => "2026-02-01T00:00:00.000Z");
+  const original = createHistoryExport(source, () => "2026-02-01T00:00:00.000Z");
   await source.backup(copyPath);
   source.close();
 
@@ -174,7 +174,7 @@ test("event replay rebuilds an identical checkpoint and rejects unknown versions
     resolutions: [],
   }));
   rebuildCheckpoint(copy);
-  const replayed = createExport(copy, () => "2026-02-01T00:00:00.000Z");
+  const replayed = createHistoryExport(copy, () => "2026-02-01T00:00:00.000Z");
   assert.deepEqual(replayed, original);
 
   const first = readEvents(copy)[0]!;

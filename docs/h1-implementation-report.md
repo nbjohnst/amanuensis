@@ -62,7 +62,7 @@ The final concept report returned frequency 2. Occurrence A was `returned`, reta
 Local `npm run validate` result:
 
 - generated schema consistency: 4/4 verified;
-- automated tests: 23 passed, 0 failed;
+- automated tests: 27 passed, 0 failed;
 - original AC-method acceptance: 12/12 passed;
 - H1 seam-history acceptance: 10/10 passed;
 - original revision-4 restart and replay equivalence: passed;
@@ -90,7 +90,19 @@ Legacy version-1 histories migrate without retrospective occurrence or concept a
 - old writers and direct event-v1 inserts cannot write the H1 ledger;
 - identical retries still return their original receipt before revision checking.
 
-Export v1 remains a frozen compatibility artifact for historical schema-2 handoffs. H1 history uses explicit export v2 and its independent consumer. No import surface was added.
+Export v1 remains a frozen compatibility artifact for historical schema-2 handoffs. A schema-3 database is rejected with `EXPORT_SQL_SCHEMA_INCOMPATIBLE` rather than exported with inaccurate schema metadata. Current-schema export and replay default to export v2 and its independent consumer. No import surface was added.
+
+## Architectural review corrections
+
+The post-implementation review identified three history-integrity gaps. The focused correction now:
+
+- permits ordinary instructional entries only on the active, unpaused occurrence;
+- requires an evidence-linked learner-response entry to match `evidence.response` exactly;
+- rejects independent outcomes backed by assisted evidence and prompted correctness backed by unassisted evidence;
+- applies the same linked-evidence checks in the independent export-v2 consumer; and
+- rejects export v1 on schema-3 databases instead of reporting SQL schema 2.
+
+Regression tests assert that every rejected entry leaves events, checkpoint, receipts, capability state, evidence, and capture history unchanged.
 
 ## Limitations and deferred work
 
@@ -99,7 +111,7 @@ Export v1 remains a frozen compatibility artifact for historical schema-2 handof
 - Historical version-1 records receive no fabricated concept or occurrence IDs.
 - No teacher accounts, permission system, dashboard, predictive retention score, generalized resolution rules, multiple suspended roots, provider APIs, or live model calls are included.
 - The provider-neutral tutoring adapter remains paused and its uncommitted work is preserved separately from this branch.
-- Hosted cross-platform CI and architectural PR review must pass before merge can be recommended unconditionally.
+- The focused post-review correction requires the same hosted three-platform CI matrix and final merge approval.
 
 ## Recommendation
 

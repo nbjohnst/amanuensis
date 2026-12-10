@@ -108,6 +108,80 @@ test("mixed-version replay reconstructs two independent occurrences without prom
   db.close();
 });
 
+test("instructional entries require the active occurrence and cannot bypass a study pause", () => {
+  const db = openDatabase(join(tempDir(), "entry-position.sqlite"));
+  populateHistory(db);
+  const beforeInactive = persistentSnapshot(db);
+
+  const inactive = structuredClone(historyFixture("07-uncertainty.json")) as any;
+  inactive.commandId = "h1-cmd-inactive-occurrence-entry";
+  inactive.expectedRevision = 10;
+  inactive.action.entry.entryId = "h1-entry-inactive-occurrence";
+  assert.throws(
+    () => executeCommand(db, inactive),
+    (error: unknown) => error instanceof Error && "code" in error && error.code === "INACTIVE_OCCURRENCE",
+  );
+  assert.deepEqual(persistentSnapshot(db), beforeInactive);
+
+  executeCommand(db, {
+    commandVersion: 1,
+    commandId: "h1-cmd-pause-occurrence-b",
+    expectedRevision: 10,
+    action: {
+      type: "pause",
+      modality: "symbolic",
+      nextAction: "Expand (x − 4)(x + 4) term by term.",
+    },
+  }, { now: () => "2026-12-10T10:01:00.000Z" });
+  const beforePausedEntry = persistentSnapshot(db);
+  const paused = structuredClone(historyFixture("10-identify-b.json")) as any;
+  paused.commandId = "h1-cmd-paused-occurrence-entry";
+  paused.expectedRevision = 11;
+  paused.action.entry.entryId = "h1-entry-paused-occurrence";
+  assert.throws(
+    () => executeCommand(db, paused),
+    (error: unknown) => error instanceof Error && "code" in error && error.code === "PAUSED",
+  );
+  assert.deepEqual(persistentSnapshot(db), beforePausedEntry);
+  db.close();
+});
+
+test("evidence-linked entries preserve exact responses and assistance-dependent outcomes", () => {
+  const db = openDatabase(join(tempDir(), "evidence-entry-consistency.sqlite"));
+  historyNames.slice(0, 5).forEach((name, index) => executeCommand(db, historyFixture(name), {
+    now: () => `2026-12-10T10:02:${String(index + 1).padStart(2, "0")}.000Z`,
+  }));
+  const baseline = persistentSnapshot(db);
+
+  const changedResponse = structuredClone(historyFixture("06-assisted-answer.json")) as any;
+  changedResponse.commandId = "h1-cmd-contradictory-response";
+  changedResponse.action.entry.exactContent = "x = 3 only";
+  assert.throws(
+    () => executeCommand(db, changedResponse),
+    (error: unknown) => error instanceof Error && "code" in error && error.code === "EVIDENCE_RESPONSE_MISMATCH",
+  );
+  assert.deepEqual(persistentSnapshot(db), baseline);
+
+  const assistedIndependent = structuredClone(historyFixture("06-assisted-answer.json")) as any;
+  assistedIndependent.commandId = "h1-cmd-assisted-independent-outcome";
+  assistedIndependent.action.entry.outcomes = ["independent-application"];
+  assert.throws(
+    () => executeCommand(db, assistedIndependent),
+    (error: unknown) => error instanceof Error && "code" in error && error.code === "OUTCOME_ASSISTANCE_MISMATCH",
+  );
+  assert.deepEqual(persistentSnapshot(db), baseline);
+
+  const unassistedPrompted = structuredClone(historyFixture("06-assisted-answer.json")) as any;
+  unassistedPrompted.commandId = "h1-cmd-unassisted-prompted-outcome";
+  unassistedPrompted.action.evidence.assistance = "none";
+  assert.throws(
+    () => executeCommand(db, unassistedPrompted),
+    (error: unknown) => error instanceof Error && "code" in error && error.code === "OUTCOME_ASSISTANCE_MISMATCH",
+  );
+  assert.deepEqual(persistentSnapshot(db), baseline);
+  db.close();
+});
+
 test("history validation failures, stale commands, and direct legacy writes leave all authoritative records unchanged", () => {
   const db = openDatabase(join(tempDir(), "rejections.sqlite"));
   populateHistory(db);
@@ -230,6 +304,26 @@ test("unknown and contradictory event versions are rejected before replay can re
     && error.code === "HISTORY_INCOMPLETE_NAVIGATION");
 });
 
+test("mixed-version replay rejects inactive capture and contradictory evidence history", () => {
+  const db = openDatabase(join(tempDir(), "adversarial-replay.sqlite"));
+  populateHistory(db);
+  const inactiveEvents = structuredClone(readEvents(db)) as any[];
+  inactiveEvents[9].operation.entry.occurrenceId = "h1-occurrence-dos-a";
+  inactiveEvents[9].operation.entry.loopId = "h1-loop-dos-a";
+  assert.throws(
+    () => replayLedger(inactiveEvents),
+    (error: unknown) => error instanceof Error && "code" in error && error.code === "INACTIVE_OCCURRENCE",
+  );
+
+  const contradictoryEvidence = structuredClone(readEvents(db)) as any[];
+  contradictoryEvidence[5].operation.entry.exactContent = "x = 3 only";
+  assert.throws(
+    () => replayLedger(contradictoryEvidence),
+    (error: unknown) => error instanceof Error && "code" in error && error.code === "EVIDENCE_RESPONSE_MISMATCH",
+  );
+  db.close();
+});
+
 test("history activation and retry preserve atomicity across both crash boundaries", () => {
   const db = openDatabase(join(tempDir(), "crash.sqlite"));
   executeCommand(db, historyFixture("01-hold-parent.json"), { now: () => "2026-12-10T12:00:01.000Z" });
@@ -273,6 +367,14 @@ test("export v2 is independently validated and rejects corrupted history without
   const invalidEvidence = structuredClone(exported);
   invalidEvidence.captureLedger.entries.find((entry) => entry.entryId === "h1-entry-assisted-answer")!.evidenceId = "missing-evidence";
   assert.throws(() => validateHistoryHandoff(invalidEvidence), /invalid evidence reference/);
+
+  const changedResponse = structuredClone(exported);
+  changedResponse.captureLedger.entries.find((entry) => entry.entryId === "h1-entry-assisted-answer")!.exactContent = "x = 3 only";
+  assert.throws(() => validateHistoryHandoff(changedResponse), /contradicts its linked evidence response/);
+
+  const assistedIndependent = structuredClone(exported);
+  assistedIndependent.captureLedger.entries.find((entry) => entry.entryId === "h1-entry-assisted-answer")!.outcomes = ["independent-application"];
+  assert.throws(() => validateHistoryHandoff(assistedIndependent), /independent outcome from assisted evidence/);
 
   const inventedStatus = structuredClone(exported);
   inventedStatus.captureLedger.occurrences[0]!.status = "held";

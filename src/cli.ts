@@ -113,7 +113,7 @@ async function main(): Promise<void> {
     const outputPath = resolve(option(args, "--out")!);
     const db = openDatabase(dbPath, { readonly: true, migrate: false });
     try {
-      const formatVersion = z.enum(["1", "2"]).parse(option(args, "--format-version", false) ?? "1");
+      const formatVersion = z.enum(["1", "2"]).parse(option(args, "--format-version", false) ?? "2");
       const exported = formatVersion === "2" ? createHistoryExport(db) : createExport(db);
       mkdirSync(dirname(outputPath), { recursive: true });
       writeFileSync(outputPath, `${JSON.stringify(exported, null, 2)}\n`, "utf8");
@@ -136,7 +136,7 @@ async function main(): Promise<void> {
     const copy = openDatabase(copyPath);
     try {
       const rebuilt = rebuildCheckpoint(copy);
-      const formatVersion = z.enum(["1", "2"]).parse(option(args, "--format-version", false) ?? "1");
+      const formatVersion = z.enum(["1", "2"]).parse(option(args, "--format-version", false) ?? "2");
       const exported = formatVersion === "2" ? createHistoryExport(copy) : createExport(copy);
       mkdirSync(dirname(outputPath), { recursive: true });
       writeFileSync(outputPath, `${JSON.stringify(exported, null, 2)}\n`, "utf8");

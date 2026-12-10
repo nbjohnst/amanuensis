@@ -225,6 +225,18 @@ export function validateHistoryHandoff(raw: unknown): z.infer<typeof handoff> {
       if (!linkedEvidence || linkedEvidence.frameId !== linkedOccurrence.frameId) {
         throw new Error(`Entry ${item.entryId} has an invalid evidence reference.`);
       }
+      if (item.contentType === "learner-response" && item.exactContent !== linkedEvidence.response) {
+        throw new Error(`Entry ${item.entryId} contradicts its linked evidence response.`);
+      }
+      const hasIndependentOutcome = item.outcomes.some(
+        (outcome) => outcome === "independent-application" || outcome === "independent-explanation",
+      );
+      if (linkedEvidence.assistance !== "none" && hasIndependentOutcome) {
+        throw new Error(`Entry ${item.entryId} claims an independent outcome from assisted evidence.`);
+      }
+      if (linkedEvidence.assistance === "none" && item.outcomes.includes("prompted-correctness")) {
+        throw new Error(`Entry ${item.entryId} labels unassisted evidence as prompted correctness.`);
+      }
     }
     if (item.contentType === "learner-response"
       && (item.provenance.sourceType !== "learner" || item.provenance.basis !== "observed")) {
