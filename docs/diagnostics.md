@@ -14,9 +14,9 @@ Callers should branch on `code`. The human-readable `message` is explanatory and
 
 | Category | Codes | Caller response |
 |---|---|---|
-| Invalid proposal | `INVALID_EXTERNAL_JSON`, `LEARNER_AUTHORIZATION_REQUIRED` | Correct the proposal. Do not retry it unchanged. |
+| Invalid proposal | `INVALID_EXTERNAL_JSON`, `UNKNOWN_COMMAND_VERSION`, `LEARNER_AUTHORIZATION_REQUIRED` | Correct the proposal. Do not retry it unchanged. |
 | Concurrency or identity conflict | `STALE_REVISION`, `COMMAND_ID_REUSED` | Reload authoritative state. Re-evaluate a stale action; never reuse an ID for different content. |
-| Rejected transition | `PAUSED`, `NOT_PAUSED`, `NOT_ACTIVE_CHILD`, `ROOT_CANNOT_RETURN`, `WRONG_EVIDENCE_FRAME`, and other deterministic transition codes | Preserve state and propose a legal operation. |
+| Rejected transition | `PAUSED`, `NOT_PAUSED`, `NOT_ACTIVE_CHILD`, `ROOT_CANNOT_RETURN`, `WRONG_EVIDENCE_FRAME`, `OCCURRENCE_METADATA_REQUIRED`, duplicate/cross-occurrence history codes, and other deterministic transition codes | Preserve state and propose a legal operation. |
 | Compatibility | `SCHEMA_VERSION_MISMATCH`, `UNSUPPORTED_CHECKPOINT_VERSION`, `UNKNOWN_EVENT_VERSION` | Stop and use software that explicitly supports the recorded version. Do not coerce data. |
 | Integrity | `CORRUPT_CHECKPOINT`, `CORRUPT_EVENT_RECORD`, `EVENT_RECORD_MISMATCH`, `CHECKPOINT_MISSING` | Stop reconstruction and preserve the failing database for diagnosis. |
 | Operational | `PERSISTENCE_FAILURE` | The SQLite operation failed. Preserve the command ID and retry only after the underlying storage condition is understood. |
@@ -36,4 +36,4 @@ A `resolve` proposal without literal `learnerAuthorized: true` produces `LEARNER
 
 ## Scope
 
-These codes are a CLI diagnostics contract, not a new persistence format. This work does not change command version 1, receipt version 1, event version 1, checkpoint version 1, export version 1, or SQL schema version 2.
+These codes are a CLI diagnostics contract. H1 leaves command, receipt, event, checkpoint, and export version 1 unchanged while adding command 2, event 2, capture ledger 1, export 2, and SQL schema 3 as separate contracts.

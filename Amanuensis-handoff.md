@@ -1,5 +1,7 @@
 # Amanuensis LLM Handoff Specification
 
+> This is the frozen version-1 handoff specification. The unreleased H1 seam-history extension is documented separately in `docs/seam-history.md`; it does not alter the contracts defined below.
+
 **Specification version:** 1
 
 **Prototype baseline:** `v0.1.0-prototype`
