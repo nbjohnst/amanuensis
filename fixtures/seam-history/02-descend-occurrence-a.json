@@ -1,0 +1,35 @@
+{
+  "commandVersion": 2,
+  "commandId": "h1-cmd-occurrence-a",
+  "expectedRevision": 1,
+  "action": {
+    "type": "descend-occurrence",
+    "frame": {
+      "id": "h1-frame-dos-a",
+      "parentId": "h1-frame-parent",
+      "prompt": "Why does x² − 9 become (x − 3)(x + 3)?",
+      "objective": "Explain the difference-of-squares factorization of x² − 9.",
+      "knownMisunderstanding": "The learner does not yet see how distribution produces cancellation of the middle terms.",
+      "abstractionLevel": "factor-structure",
+      "nextAction": "Expand (x − 3)(x + 3) term by term."
+    },
+    "occurrence": {
+      "occurrenceId": "h1-occurrence-dos-a",
+      "conceptId": "concept:difference-of-squares",
+      "frameId": "h1-frame-dos-a",
+      "sessionId": "session:2026-12-10-algebra",
+      "parentOccurrenceId": null,
+      "concept": "Difference of squares",
+      "parentObjective": "Solve difference-of-squares equations and explain the factorization.",
+      "exactFracture": "Why does x² − 9 become (x − 3)(x + 3)?",
+      "statedDifficulty": "I do not understand how x² − 9 turns into those two factors.",
+      "abstractionLevel": "factor-structure",
+      "provenance": {
+        "provenanceVersion": 1,
+        "basis": "observed",
+        "sourceType": "learner",
+        "sourceId": null
+      }
+    }
+  }
+}

@@ -15,7 +15,11 @@
     "test": "npm run build && node --test dist/test/*.test.js",
     "acceptance": "npm run build && npm run acceptance:run",
     "acceptance:run": "node scripts/acceptance.mjs",
-    "validate": "npm run build && node --test dist/test/*.test.js && npm run acceptance:run",
+    "history:acceptance": "npm run build && npm run history:acceptance:run",
+    "history:acceptance:run": "node scripts/history-acceptance.mjs",
+    "schemas:generate": "npm run build && node scripts/generate-history-schemas.mjs",
+    "schemas:check": "node scripts/generate-history-schemas.mjs --check",
+    "validate": "npm run build && npm run schemas:check && node --test dist/test/*.test.js && npm run acceptance:run && npm run history:acceptance:run",
     "ci:summary": "node scripts/ci-summary.mjs",
     "demo": "npm run build && node scripts/demo.mjs",
     "export:demo": "node dist/src/cli.js export --db .demo/amanuensis.sqlite --out .demo/export.json"

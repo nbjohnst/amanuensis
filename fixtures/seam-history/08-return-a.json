@@ -1,0 +1,9 @@
+{
+  "commandVersion": 1,
+  "commandId": "h1-cmd-return-a",
+  "expectedRevision": 7,
+  "action": {
+    "type": "return",
+    "childFrameId": "h1-frame-dos-a"
+  }
+}

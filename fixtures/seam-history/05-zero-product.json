@@ -1,0 +1,26 @@
+{
+  "commandVersion": 2,
+  "commandId": "h1-cmd-zero-product",
+  "expectedRevision": 4,
+  "action": {
+    "type": "record-micro-loop-entry",
+    "entry": {
+      "entryId": "h1-entry-zero-product",
+      "occurrenceId": "h1-occurrence-dos-a",
+      "loopId": "h1-loop-dos-a",
+      "parentLoopId": null,
+      "attemptId": "h1-attempt-exercise-a",
+      "phase": "buttress",
+      "contentType": "exercise",
+      "exactContent": "Use the zero-product property on (x − 3)(x + 3) = 0 and identify the two values of x.",
+      "evidenceId": null,
+      "outcomes": [],
+      "provenance": {
+        "provenanceVersion": 1,
+        "basis": "generated",
+        "sourceType": "human-tutor",
+        "sourceId": null
+      }
+    }
+  }
+}

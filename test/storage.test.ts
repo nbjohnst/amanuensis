@@ -65,7 +65,7 @@ test("older schema fixture migrates forward using plain SQL", () => {
   raw.exec(readFileSync(resolve(projectRoot, "fixtures/older-schema-v1.sql"), "utf8"));
   raw.close();
   const db = openDatabase(path);
-  assert.equal(schemaVersion(db), 2);
+  assert.equal(schemaVersion(db), 3);
   assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='command_receipts'").get());
   db.close();
 });
@@ -113,7 +113,7 @@ test("migration preserves a populated version-1 history and replayed checkpoint"
   downgraded.close();
 
   db = openDatabase(path);
-  assert.equal(schemaVersion(db), 2);
+  assert.equal(schemaVersion(db), 3);
   assert.deepEqual(readCheckpoint(db), baseline);
   assert.deepEqual(rebuildCheckpoint(db), baseline);
   db.close();
@@ -122,7 +122,7 @@ test("migration preserves a populated version-1 history and replayed checkpoint"
 test("read-only access rejects unsupported SQL and checkpoint versions explicitly", () => {
   const sqlPath = join(tempDir(), "future-sql.sqlite");
   let db = openDatabase(sqlPath);
-  db.prepare("INSERT INTO schema_migrations(version, name, applied_at) VALUES (3, '003_future.sql', ?)")
+  db.prepare("INSERT INTO schema_migrations(version, name, applied_at) VALUES (4, '004_future.sql', ?)")
     .run("2026-01-01T00:00:00.000Z");
   db.close();
   assert.throws(

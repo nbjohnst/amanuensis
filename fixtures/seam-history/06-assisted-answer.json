@@ -1,0 +1,40 @@
+{
+  "commandVersion": 2,
+  "commandId": "h1-cmd-assisted-answer",
+  "expectedRevision": 5,
+  "action": {
+    "type": "record-evidence-and-micro-loop-entry",
+    "evidence": {
+      "id": "h1-evidence-assisted-solutions",
+      "frameId": "h1-frame-dos-a",
+      "itemVersion": "difference-of-squares-item-v1",
+      "exactItem": "For (x − 3)(x + 3) = 0, what values of x make a factor zero?",
+      "response": "x = 3 and x = −3",
+      "assistance": "prompted",
+      "rubricVersion": "difference-of-squares-rubric-v1",
+      "assessment": {
+        "factoring": "correct",
+        "explanation": "incorrect",
+        "outcome": "non-qualifying"
+      }
+    },
+    "entry": {
+      "entryId": "h1-entry-assisted-answer",
+      "occurrenceId": "h1-occurrence-dos-a",
+      "loopId": "h1-loop-dos-a",
+      "parentLoopId": null,
+      "attemptId": "h1-attempt-exercise-a",
+      "phase": "verify",
+      "contentType": "learner-response",
+      "exactContent": "x = 3 and x = −3",
+      "evidenceId": "h1-evidence-assisted-solutions",
+      "outcomes": ["prompted-correctness"],
+      "provenance": {
+        "provenanceVersion": 1,
+        "basis": "observed",
+        "sourceType": "learner",
+        "sourceId": null
+      }
+    }
+  }
+}
