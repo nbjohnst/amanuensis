@@ -29,7 +29,8 @@ for (const [filename, title, schema] of schemas) {
   const path = resolve(root, "schemas", filename);
   if (check) {
     assert.ok(existsSync(path), `Missing generated schema: ${filename}`);
-    assert.equal(readFileSync(path, "utf8"), content, `${filename} is not synchronized with its Zod contract.`);
+    const checkedOut = readFileSync(path, "utf8").replaceAll("\r\n", "\n");
+    assert.equal(checkedOut, content, `${filename} is not synchronized with its Zod contract.`);
   } else {
     writeFileSync(path, content, "utf8");
   }
