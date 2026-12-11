@@ -179,6 +179,31 @@ test("evidence-linked entries preserve exact responses and assistance-dependent 
     (error: unknown) => error instanceof Error && "code" in error && error.code === "OUTCOME_ASSISTANCE_MISMATCH",
   );
   assert.deepEqual(persistentSnapshot(db), baseline);
+
+  const incorrectPrompted = structuredClone(historyFixture("06-assisted-answer.json")) as any;
+  incorrectPrompted.commandId = "h1-cmd-incorrect-prompted-outcome";
+  incorrectPrompted.action.evidence.assessment.factoring = "incorrect";
+  incorrectPrompted.action.evidence.assessment.explanation = "incorrect";
+  assert.throws(
+    () => executeCommand(db, incorrectPrompted),
+    (error: unknown) => error instanceof Error && "code" in error && error.code === "OUTCOME_ASSESSMENT_MISMATCH",
+  );
+  assert.deepEqual(persistentSnapshot(db), baseline);
+
+  const unknownPrompted = structuredClone(historyFixture("06-assisted-answer.json")) as any;
+  unknownPrompted.commandId = "h1-cmd-unknown-prompted-outcome";
+  unknownPrompted.action.evidence.assessment.factoring = "not-applicable";
+  unknownPrompted.action.evidence.assessment.explanation = "not-applicable";
+  assert.throws(
+    () => executeCommand(db, unknownPrompted),
+    (error: unknown) => error instanceof Error && "code" in error && error.code === "OUTCOME_ASSESSMENT_MISMATCH",
+  );
+  assert.deepEqual(persistentSnapshot(db), baseline);
+
+  const accepted = executeCommand(db, historyFixture("06-assisted-answer.json"));
+  assert.equal(accepted.revision, 6);
+  assert.equal(readCheckpoint(db).evidence[0]?.assessment.factoring, "correct");
+  assert.equal(readCheckpoint(db).evidence[0]?.assessment.outcome, "non-qualifying");
   db.close();
 });
 
@@ -321,6 +346,14 @@ test("mixed-version replay rejects inactive capture and contradictory evidence h
     () => replayLedger(contradictoryEvidence),
     (error: unknown) => error instanceof Error && "code" in error && error.code === "EVIDENCE_RESPONSE_MISMATCH",
   );
+
+  const unsupportedPromptedOutcome = structuredClone(readEvents(db)) as any[];
+  unsupportedPromptedOutcome[5].operation.evidence.assessment.factoring = "incorrect";
+  unsupportedPromptedOutcome[5].operation.evidence.assessment.explanation = "incorrect";
+  assert.throws(
+    () => replayLedger(unsupportedPromptedOutcome),
+    (error: unknown) => error instanceof Error && "code" in error && error.code === "OUTCOME_ASSESSMENT_MISMATCH",
+  );
   db.close();
 });
 
@@ -375,6 +408,17 @@ test("export v2 is independently validated and rejects corrupted history without
   const assistedIndependent = structuredClone(exported);
   assistedIndependent.captureLedger.entries.find((entry) => entry.entryId === "h1-entry-assisted-answer")!.outcomes = ["independent-application"];
   assert.throws(() => validateHistoryHandoff(assistedIndependent), /independent outcome from assisted evidence/);
+
+  const unsupportedPromptedOutcome = structuredClone(exported);
+  const promptedEvidence = unsupportedPromptedOutcome.checkpoint.evidence.find(
+    (item) => item.id === "h1-evidence-assisted-solutions",
+  )!;
+  promptedEvidence.assessment.factoring = "incorrect";
+  promptedEvidence.assessment.explanation = "incorrect";
+  assert.throws(
+    () => validateHistoryHandoff(unsupportedPromptedOutcome),
+    /prompted correctness without a correct assessment component/,
+  );
 
   const inventedStatus = structuredClone(exported);
   inventedStatus.captureLedger.occurrences[0]!.status = "held";

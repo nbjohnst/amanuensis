@@ -237,6 +237,11 @@ export function validateHistoryHandoff(raw: unknown): z.infer<typeof handoff> {
       if (linkedEvidence.assistance === "none" && item.outcomes.includes("prompted-correctness")) {
         throw new Error(`Entry ${item.entryId} labels unassisted evidence as prompted correctness.`);
       }
+      const hasCorrectAssessment = linkedEvidence.assessment.factoring === "correct"
+        || linkedEvidence.assessment.explanation === "correct";
+      if (item.outcomes.includes("prompted-correctness") && !hasCorrectAssessment) {
+        throw new Error(`Entry ${item.entryId} claims prompted correctness without a correct assessment component.`);
+      }
     }
     if (item.contentType === "learner-response"
       && (item.provenance.sourceType !== "learner" || item.provenance.basis !== "observed")) {
