@@ -1,8 +1,8 @@
 # P2 Minimal Provider-Independent Tutoring Adapter
 
-**Target:** v0.3.0 development candidate
+**Status:** Merged on `main` in merge commit `ad696bc7a9008b8c5de46acab98aa48bcb018877`; unreleased.
 
-**Baseline:** H1 on `main` at `abbc4d513b68bc3e17ec87b4384270a291b0820b`
+**Target:** v0.3.0 development candidate
 
 P2 coordinates one tutoring turn without becoming an authority over learning state. It reads scoped state through the existing CLI, asks a replaceable provider for instruction and an optional semantic proposal, constructs a concrete versioned Amanuensis command for inspection, and accepts success only after the operator approves that exact stored command and the trusted CLI returns a receipt.
 
@@ -82,7 +82,7 @@ The host maps semantic proposals to existing commands:
 
 Command files are written with owner-only permissions and executed without shell interpolation. Before submission, the host also writes one owner-only `<database>.tutor-pending.json` recovery record. A receipt or explicit rejection removes it; ambiguous CLI termination preserves it so a fresh adapter process can retry the exact command and command ID with `--retry-pending`. The file is a recovery artifact, not authoritative learning state. Successful execution is followed by a fresh context load. `STALE_REVISION` is returned rather than changing the proposal's revision.
 
-Pending-command publication uses an atomic no-clobber hard link on the database filesystem. A separate owner-token executor lock covers the complete publish → execute → cleanup lifecycle. While its owning process is alive, both identical and different submissions receive `COMMAND_IN_PROGRESS`; only the lock owner may remove the pending record. Locks abandoned by a dead process are reclaimed under a separate atomic reaper lock. This prevents an earlier identical submitter from deleting a newer command's recovery record.
+Pending-command publication uses an atomic no-clobber hard link on the database filesystem. A separate owner-token executor lock covers the complete publish → execute → cleanup lifecycle. While its owning process is alive, both identical and different submissions receive `COMMAND_IN_PROGRESS`; only the lock owner may remove the pending record. Locks abandoned by a dead process are reclaimed under a separate atomic reaper lock. A subsequent process can also reclaim a reaper abandoned by process death without removing a live executor or the uncertain pending command. This prevents an earlier identical submitter from deleting a newer command's recovery record and prevents an interrupted recovery attempt from permanently blocking continuation.
 
 For the signed-multiplication slice, the trusted host additionally requires `factoring: "not-applicable"` and `outcome: "non-qualifying"`. That evidence cannot manufacture AC-method mastery.
 
@@ -95,7 +95,7 @@ npm run validate
 
 The acceptance fixture creates an H1-native signed-multiplication occurrence at revision 3, pauses it at revision 4, resumes at revision 5, records instruction at revision 6, records exact learner evidence at revision 7, terminates the process, and reloads revision 7 through another mock provider.
 
-Automated tests cover legacy handling, context isolation, no-command responses, malformed and unauthorized proposals, exact preview approval without provider regeneration, stale revision rejection, lost-acknowledgment retry, adversarial two-process acquisition, a controlled three-process same-command/new-command cleanup sequence, provider failure, live opt-in, request isolation, error sanitization, and exact provider-switch recovery.
+Automated tests cover legacy handling, context isolation, no-command responses, malformed and unauthorized proposals, exact preview approval without provider regeneration, stale revision rejection, lost-acknowledgment retry, adversarial two-process acquisition, a controlled three-process same-command/new-command cleanup sequence, process death during stale-lock reclamation, abandoned-reaper recovery, live-owner protection, provider failure, live opt-in, request isolation, error sanitization, and exact provider-switch recovery.
 
 ## Deliberate limitations
 

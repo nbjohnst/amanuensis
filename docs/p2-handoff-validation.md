@@ -1,6 +1,6 @@
 # P2 Tutoring Handoff Validation
 
-**Date:** December 10, 2026
+**Date:** December 11, 2026
 
 **Scenario:** H1-native signed-multiplication seam
 
@@ -34,11 +34,15 @@ Provider A's instruction is recorded with `tutor-model` provenance and source ID
 
 The mock handoff establishes that provider substitution, process termination, trusted CLI receipts, H1-native history capture, and deterministic recovery work together without conversational memory. It is automated engineering evidence, not proof of educational quality or live provider interoperability.
 
+## Merged-baseline validation
+
+P2 was merged into `main` as `ad696bc7a9008b8c5de46acab98aa48bcb018877`. Local `npm ci && npm run validate` on Node.js 26.14.0 passed 42/42 tests, the twelve-step AC fixture, the ten-step H1 fixture, and the P2 revision-4→7 mock handoff. [GitHub Actions run 48792268238](https://github.com/nbjohnst/amanuensis/actions/runs/48792268238) passed the same baseline on Linux x64, Windows x64, and macOS arm64.
+
 ## Live-provider status
 
 **OpenAI-to-Gemini manual handoff: pending.**
 
-No live API credentials were used for this implementation run. Ordinary CI is intentionally credential-free and non-billable. A live validation must record the configured provider/model identifiers, revision receipts, recovered prompt and hierarchy, and any attempted unsupported claims without storing keys or unrelated learner history.
+On December 11, 2026, the execution environment was checked for `OPENAI_API_KEY`, `AMANUENSIS_OPENAI_MODEL`, `GEMINI_API_KEY`, `AMANUENSIS_GEMINI_MODEL`, and an explicit bounded test-budget setting. None was configured, so no billable call was made. Ordinary CI is intentionally credential-free and non-billable. A live validation must record the configured provider/model identifiers, revision receipts, recovered prompt and hierarchy, and any attempted unsupported claims without storing keys or unrelated learner history.
 
 Suggested procedure:
 

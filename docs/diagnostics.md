@@ -54,7 +54,7 @@ The tutoring adapter preserves core CLI codes such as `STALE_REVISION` and adds 
 | `CONTEXT_REVISION_CHANGED`, `CONTEXT_OCCURRENCE_MISMATCH`, `CONTEXT_ANCESTRY_MISMATCH` | Independently read authoritative projections could not be combined safely. Reload them. |
 | `COMMAND_IN_PROGRESS` | Another live tutor process owns the command lifecycle. Retry only after that process finishes. |
 | `PENDING_COMMAND_EXISTS` | A different unacknowledged command must be recovered before submitting this command. |
-| `CORRUPT_EXECUTION_LOCK`, `EXECUTION_LOCK_OWNERSHIP_LOST` | Stop mutation and preserve the lock and pending artifacts for diagnosis; the adapter will not delete a lock it does not own. |
+| `CORRUPT_EXECUTION_LOCK`, `CORRUPT_REAPER_LOCK`, `EXECUTION_LOCK_OWNERSHIP_LOST` | Stop mutation and preserve the lock and pending artifacts for diagnosis; the adapter will not infer ownership from malformed data or delete a live owner's execution lock. |
 | `CLI_UNCERTAIN` | The CLI ended without an acknowledgment or explicit rejection. Retry the exact preserved command and command ID. |
 
 Provider diagnostics are sanitized: API keys, provider response bodies, and raw network errors are not included.

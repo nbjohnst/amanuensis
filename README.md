@@ -28,11 +28,11 @@ npm run validate
 
 The suite uses `node:test`. It includes real child-process termination before commit and after commit/before acknowledgment for both published command v1 and the H1 command-v2 history path.
 
-`npm run acceptance` executes all twelve AC-method fixtures through separate CLI processes, verifies the revision-4 restart, completes revision 12, validates a standalone export, and compares a replayed checkpoint with the original. `npm run history:acceptance` executes the mixed-version difference-of-squares seam-history scenario. `npm run validate` runs the build, schema consistency check, automated tests, and both acceptance runners in one platform-neutral command.
+`npm run acceptance` executes all twelve AC-method fixtures through separate CLI processes, verifies the revision-4 restart, completes revision 12, validates a standalone export, and compares a replayed checkpoint with the original. `npm run history:acceptance` executes the mixed-version difference-of-squares seam-history scenario. `npm run tutor:acceptance` executes the H1-native mock-provider handoff through revisions 4–7. `npm run validate` runs the build, schema consistency check, automated tests, and all three acceptance runners in one platform-neutral command.
 
 GitHub Actions is configured to run the same checks on Linux x64, Windows x64, and macOS arm64. See [`docs/cross-platform-validation.md`](docs/cross-platform-validation.md) for executed results and current limitations. The transaction, replay, and rejection guarantees are detailed in [`docs/recovery.md`](docs/recovery.md), and stable CLI failure codes are listed in [`docs/diagnostics.md`](docs/diagnostics.md).
 
-Version 0.2.0 is the released baseline. H1 seam-history is merged on `main` but remains unreleased. See [`docs/seam-history.md`](docs/seam-history.md) for its contracts, legacy policy, inspection commands, and limitations.
+Version 0.2.0 is the released baseline. H1 seam-history and the P2 minimal tutoring adapter are merged on `main` but remain unreleased. See [`docs/seam-history.md`](docs/seam-history.md) for H1 contracts and [`docs/p2-tutoring-adapter.md`](docs/p2-tutoring-adapter.md) for the adapter authority boundary and operational limits.
 
 ## Seam-history development commands
 
@@ -98,6 +98,8 @@ If a trusted CLI process ends without a receipt or explicit rejection, the adapt
 ```sh
 node dist/src/tutor/cli.js --db <state.sqlite> --retry-pending
 ```
+
+Tutor execution and recovery locks are process-owned. A later process automatically reclaims locks abandoned by a dead owner, including a reaper interrupted while recovering another dead process. It never reclaims a lock whose owner is still alive. For safe diagnosis and the stop-all-writers manual procedure, see [`docs/recovery.md`](docs/recovery.md#tutoring-adapter-lock-recovery).
 
 OpenAI and Gemini calls require `--live`, provider-specific API credentials, and an explicitly configured model ID:
 
