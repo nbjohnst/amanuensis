@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
@@ -267,9 +267,15 @@ test("lost acknowledgment preserves the exact command for an idempotent retry", 
     () => session.turn("/resume", { authorizeMutation: true, crashPoint: "after-commit" }),
     (error: unknown) => error instanceof TutorAdapterError && error.code === "CLI_UNCERTAIN",
   );
-  const retry = await session.retryPending();
+  assert.equal(existsSync(`${path}.tutor-pending.json`), true);
+  const restartedSession = new TutorSession(
+    new CliTutorCommandBridge(path),
+    new MockTutorProvider("mock-b"),
+  );
+  const retry = await restartedSession.retryPending();
   assert.equal(retry.receipt.revision, 5);
   assert.equal(retry.contextAfter.revision, 5);
+  assert.equal(existsSync(`${path}.tutor-pending.json`), false);
   const db = openDatabase(path, { readonly: true, migrate: false });
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM events WHERE command_id='lost-ack-command-1'").get() as { count: number }).count, 1);
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM command_receipts WHERE command_id='lost-ack-command-1'").get() as { count: number }).count, 1);

@@ -55,6 +55,16 @@ function contextSummary(context: Awaited<ReturnType<CliTutorCommandBridge["loadC
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const dbPath = resolve(option(args, "--db")!);
+  const bridge = new CliTutorCommandBridge(dbPath);
+  if (args.includes("--retry-pending")) {
+    const session = new TutorSession(bridge, new MockTutorProvider("recovery-host"));
+    const recovered = await session.retryPending();
+    process.stdout.write(`${JSON.stringify({
+      committedReceipt: recovered.receipt,
+      authoritativeAfter: contextSummary(recovered.contextAfter),
+    }, null, 2)}\n`);
+    return;
+  }
   const providerName = option(args, "--provider")!;
   const learnerMessage = option(args, "--message", false) ?? "";
   const authorizeMutation = args.includes("--authorize");
@@ -64,7 +74,6 @@ async function main(): Promise<void> {
     ? undefined
     : z.enum(["none", "hint", "worked-example", "prompted"]).parse(assistanceRaw);
 
-  const bridge = new CliTutorCommandBridge(dbPath);
   const session = new TutorSession(bridge, providerFor(providerName, live));
   const result = await session.turn(learnerMessage, {
     authorizeMutation,

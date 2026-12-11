@@ -1,10 +1,15 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { historyContextSchema, historyExportSchema, type CommandV2 } from "../history-schema.js";
-import { receiptSchema, type Command, type Receipt } from "../schema.js";
+import {
+  commandV2Schema,
+  historyContextSchema,
+  historyExportSchema,
+  type CommandV2,
+} from "../history-schema.js";
+import { commandSchema, receiptSchema, type Command, type Receipt } from "../schema.js";
 import { buildTutorContext, type TutorContext } from "./context.js";
 import { TutorAdapterError } from "./errors.js";
 
@@ -17,6 +22,7 @@ export interface ApplyOptions {
 
 export interface TutorCommandBridge {
   loadContext(): Promise<TutorContext>;
+  loadPendingCommand(): Promise<AnyTutorCommand | null>;
   apply(command: AnyTutorCommand, options?: ApplyOptions): Promise<Receipt>;
 }
 
@@ -45,10 +51,53 @@ function diagnostic(stderr: string | undefined): { code: string; message: string
 export class CliTutorCommandBridge implements TutorCommandBridge {
   private readonly databasePath: string;
   private readonly cliPath: string;
+  private readonly pendingPath: string;
 
   public constructor(databasePath: string, cliPath = resolve(import.meta.dirname, "../cli.js")) {
     this.databasePath = resolve(databasePath);
     this.cliPath = resolve(cliPath);
+    this.pendingPath = `${this.databasePath}.tutor-pending.json`;
+  }
+
+  public async loadPendingCommand(): Promise<AnyTutorCommand | null> {
+    let text: string;
+    try {
+      text = await readFile(this.pendingPath, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      throw new TutorAdapterError("CORRUPT_PENDING_COMMAND", "The pending tutor command is not valid JSON.");
+    }
+    const version = (raw as { commandVersion?: unknown } | null)?.commandVersion;
+    const parsed = version === 1 ? commandSchema.safeParse(raw) : commandV2Schema.safeParse(raw);
+    if (!parsed.success) {
+      throw new TutorAdapterError("CORRUPT_PENDING_COMMAND", "The pending tutor command is malformed or unsupported.");
+    }
+    return parsed.data;
+  }
+
+  private async preservePendingCommand(command: AnyTutorCommand): Promise<void> {
+    const normalized = command.commandVersion === 1
+      ? commandSchema.parse(command)
+      : commandV2Schema.parse(command);
+    const existing = await this.loadPendingCommand();
+    if (existing !== null) {
+      if (JSON.stringify(existing) !== JSON.stringify(normalized)) {
+        throw new TutorAdapterError(
+          "PENDING_COMMAND_EXISTS",
+          "A different uncertain tutor command must be recovered before another command is submitted.",
+        );
+      }
+      return;
+    }
+    const temporaryPath = `${this.pendingPath}.tmp-${process.pid}`;
+    await writeFile(temporaryPath, `${JSON.stringify(normalized, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+    await rename(temporaryPath, this.pendingPath);
   }
 
   private async run(args: string[]): Promise<string> {
@@ -109,13 +158,23 @@ export class CliTutorCommandBridge implements TutorCommandBridge {
   }
 
   public async apply(command: AnyTutorCommand, options: ApplyOptions = {}): Promise<Receipt> {
+    await this.preservePendingCommand(command);
     const directory = await mkdtemp(join(tmpdir(), "amanuensis-tutor-command-"));
     const commandPath = join(directory, "command.json");
     try {
       await writeFile(commandPath, `${JSON.stringify(command, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
       const args = ["apply", "--db", this.databasePath, "--command", commandPath];
       if (options.crashPoint !== undefined) args.push("--crash", options.crashPoint);
-      return receiptSchema.parse(JSON.parse(await this.run(args)));
+      try {
+        const receipt = receiptSchema.parse(JSON.parse(await this.run(args)));
+        await rm(this.pendingPath, { force: true });
+        return receipt;
+      } catch (error) {
+        if (!(error instanceof TutorAdapterError && error.code === "CLI_UNCERTAIN")) {
+          await rm(this.pendingPath, { force: true });
+        }
+        throw error;
+      }
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

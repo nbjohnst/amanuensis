@@ -218,8 +218,9 @@ export class TutorSession {
   }
 
   public async retryPending(): Promise<{ receipt: Receipt; contextAfter: TutorContext }> {
-    tutorInvariant(this.pendingCommand !== null, "NO_PENDING_COMMAND", "There is no uncertain command to retry.");
-    const receipt = await this.bridge.apply(this.pendingCommand);
+    const command = this.pendingCommand ?? await this.bridge.loadPendingCommand();
+    tutorInvariant(command !== null, "NO_PENDING_COMMAND", "There is no uncertain command to retry.");
+    const receipt = await this.bridge.apply(command);
     this.pendingCommand = null;
     const contextAfter = await this.bridge.loadContext();
     return { receipt, contextAfter };
