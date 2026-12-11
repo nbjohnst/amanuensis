@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, test } from "node:test";
@@ -354,12 +355,37 @@ test("the tutor CLI rejects authorization supplied before a proposal is visible"
   db.close();
 });
 
-function runPendingWorker(databasePath: string, commandId: string): Promise<{ code: string }> {
+interface PendingWorkerOptions {
+  action?: "resume" | "pause";
+  crashPoint?: "after-commit";
+  cliPath?: string;
+  environment?: NodeJS.ProcessEnv;
+}
+
+interface PendingWorkerResult {
+  code: string;
+  receipt?: { commandId: string; revision: number };
+}
+
+function runPendingWorker(
+  databasePath: string,
+  commandId: string,
+  options: PendingWorkerOptions = {},
+): Promise<PendingWorkerResult> {
   const worker = resolve(import.meta.dirname, "tutor-pending-worker.js");
   return new Promise((resolvePromise, reject) => {
-    const child = spawn(process.execPath, [worker, databasePath, commandId], {
+    const args = [
+      worker,
+      databasePath,
+      commandId,
+      options.action ?? "resume",
+      options.crashPoint ?? "none",
+    ];
+    if (options.cliPath !== undefined) args.push(options.cliPath);
+    const child = spawn(process.execPath, args, {
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
+      env: { ...process.env, ...options.environment },
     });
     let stdout = "";
     let stderr = "";
@@ -373,19 +399,19 @@ function runPendingWorker(databasePath: string, commandId: string): Promise<{ co
         reject(new Error(`pending worker exited ${String(code)}: ${stderr}`));
         return;
       }
-      resolvePromise(JSON.parse(stdout) as { code: string });
+      resolvePromise(JSON.parse(stdout) as PendingWorkerResult);
     });
   });
 }
 
-test("two tutor processes cannot overwrite a committed unacknowledged pending command", async () => {
+test("two tutor processes cannot execute competing commands or overwrite pending recovery", async () => {
   const path = tempDatabase("concurrent-pending.sqlite");
   populateTutor(path);
   const results = await Promise.all([
-    runPendingWorker(path, "concurrent-command-a"),
-    runPendingWorker(path, "concurrent-command-b"),
+    runPendingWorker(path, "concurrent-command-a", { crashPoint: "after-commit" }),
+    runPendingWorker(path, "concurrent-command-b", { crashPoint: "after-commit" }),
   ]);
-  assert.deepEqual(results.map((item) => item.code).sort(), ["CLI_UNCERTAIN", "PENDING_COMMAND_EXISTS"]);
+  assert.deepEqual(results.map((item) => item.code).sort(), ["CLI_UNCERTAIN", "COMMAND_IN_PROGRESS"]);
 
   const bridge = new CliTutorCommandBridge(path);
   const pending = await bridge.loadPendingCommand();
@@ -401,6 +427,85 @@ test("two tutor processes cannot overwrite a committed unacknowledged pending co
   assert.equal(recovered.receipt.commandId, pending.commandId);
   assert.equal(recovered.receipt.revision, 5);
   assert.equal(await bridge.loadPendingCommand(), null);
+});
+
+async function waitForFile(path: string): Promise<void> {
+  for (let attempt = 0; attempt < 500; attempt += 1) {
+    if (existsSync(path)) return;
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 10));
+  }
+  throw new Error(`timed out waiting for ${path}`);
+}
+
+test("an earlier identical submitter cannot delete a newer process's pending command", async () => {
+  const path = tempDatabase("three-process-pending.sqlite");
+  populateTutor(path);
+  const readyPath = `${path}.gate-ready`;
+  const releasePath = `${path}.gate-release`;
+  const gateCli = resolve(import.meta.dirname, "tutor-cli-gate.js");
+  const coreCli = resolve(import.meta.dirname, "../src/cli.js");
+
+  const processA = runPendingWorker(path, "shared-command-x", {
+    cliPath: gateCli,
+    environment: {
+      AMANUENSIS_TEST_GATE_READY: readyPath,
+      AMANUENSIS_TEST_GATE_RELEASE: releasePath,
+      AMANUENSIS_TEST_CORE_CLI: coreCli,
+    },
+  });
+  await waitForFile(readyPath);
+
+  const processB = await runPendingWorker(path, "shared-command-x");
+  assert.equal(processB.code, "COMMAND_IN_PROGRESS");
+  writeFileSync(releasePath, "release\n", "utf8");
+  const processAResult = await processA;
+  assert.equal(processAResult.code, "RECEIPT");
+  assert.equal(processAResult.receipt?.revision, 5);
+
+  const processC = await runPendingWorker(path, "newer-command-y", {
+    action: "pause",
+    crashPoint: "after-commit",
+  });
+  assert.equal(processC.code, "CLI_UNCERTAIN");
+  const bridge = new CliTutorCommandBridge(path);
+  const pending = await bridge.loadPendingCommand();
+  assert.equal(pending?.commandId, "newer-command-y");
+  await new Promise((resolvePromise) => setTimeout(resolvePromise, 50));
+  assert.equal((await bridge.loadPendingCommand())?.commandId, "newer-command-y");
+
+  const recovered = await new TutorSession(bridge, new MockTutorProvider("recovery-host")).retryPending();
+  assert.equal(recovered.receipt.commandId, "newer-command-y");
+  assert.equal(recovered.receipt.revision, 6);
+  assert.equal(await bridge.loadPendingCommand(), null);
+});
+
+test("a dead tutor process's execution lock is reclaimed without discarding pending recovery", async () => {
+  const path = tempDatabase("abandoned-executor.sqlite");
+  populateTutor(path);
+  const exited = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  assert.equal(exited.status, 0);
+  const deadPid = Number.parseInt(exited.stdout, 10);
+  assert.ok(Number.isInteger(deadPid));
+  writeFileSync(`${path}.tutor-executor.lock`, `${JSON.stringify({
+    lockVersion: 1,
+    token: randomUUID(),
+    pid: deadPid,
+    commandId: "abandoned-command",
+  })}\n`, { encoding: "utf8", mode: 0o600 });
+
+  const bridge = new CliTutorCommandBridge(path);
+  const receipt = await bridge.apply({
+    commandVersion: 1,
+    commandId: "recovered-after-abandoned-lock",
+    expectedRevision: 4,
+    action: { type: "resume" },
+  });
+  assert.equal(receipt.revision, 5);
+  assert.equal(existsSync(`${path}.tutor-executor.lock`), false);
+  assert.equal(existsSync(`${path}.tutor-executor.lock.reaper`), false);
 });
 
 test("live adapters are opt-in, stateless, provider-isolated, and share one canonical context", async () => {

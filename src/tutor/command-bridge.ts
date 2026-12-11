@@ -4,6 +4,7 @@ import { link, mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { z } from "zod";
 import {
   commandV2Schema,
   historyContextSchema,
@@ -15,6 +16,13 @@ import { buildTutorContext, type TutorContext } from "./context.js";
 import { TutorAdapterError } from "./errors.js";
 
 const execFileAsync = promisify(execFile);
+const executionLockSchema = z.object({
+  lockVersion: z.literal(1),
+  token: z.uuid(),
+  pid: z.int().positive(),
+  commandId: z.string().min(1),
+}).strict();
+type ExecutionLock = z.infer<typeof executionLockSchema>;
 export type AnyTutorCommand = Command | CommandV2;
 
 export interface ApplyOptions {
@@ -53,11 +61,115 @@ export class CliTutorCommandBridge implements TutorCommandBridge {
   private readonly databasePath: string;
   private readonly cliPath: string;
   private readonly pendingPath: string;
+  private readonly executionLockPath: string;
+  private readonly reaperLockPath: string;
 
   public constructor(databasePath: string, cliPath = resolve(import.meta.dirname, "../cli.js")) {
     this.databasePath = resolve(databasePath);
     this.cliPath = resolve(cliPath);
     this.pendingPath = `${this.databasePath}.tutor-pending.json`;
+    this.executionLockPath = `${this.databasePath}.tutor-executor.lock`;
+    this.reaperLockPath = `${this.executionLockPath}.reaper`;
+  }
+
+  private async readExecutionLock(): Promise<ExecutionLock | null> {
+    let text: string;
+    try {
+      text = await readFile(this.executionLockPath, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      throw new TutorAdapterError("CORRUPT_EXECUTION_LOCK", "The tutor execution lock is not valid JSON.");
+    }
+    const parsed = executionLockSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new TutorAdapterError("CORRUPT_EXECUTION_LOCK", "The tutor execution lock is malformed or unsupported.");
+    }
+    return parsed.data;
+  }
+
+  private processIsAlive(pid: number): boolean {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code !== "ESRCH";
+    }
+  }
+
+  private async acquireExecutionLock(commandId: string): Promise<() => Promise<void>> {
+    const owner = executionLockSchema.parse({
+      lockVersion: 1,
+      token: randomUUID(),
+      pid: process.pid,
+      commandId,
+    });
+    const temporaryPath = `${this.executionLockPath}.tmp-${owner.token}`;
+    try {
+      const handle = await open(temporaryPath, "wx", 0o600);
+      try {
+        await handle.writeFile(`${JSON.stringify(owner)}\n`, "utf8");
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+
+      for (;;) {
+        try {
+          await link(temporaryPath, this.executionLockPath);
+          return async () => {
+            const current = await this.readExecutionLock();
+            if (current === null) return;
+            if (current.token !== owner.token) {
+              throw new TutorAdapterError(
+                "EXECUTION_LOCK_OWNERSHIP_LOST",
+                "The tutor executor cannot release a lock owned by another process.",
+              );
+            }
+            await rm(this.executionLockPath, { force: true });
+          };
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+          const existing = await this.readExecutionLock();
+          if (existing === null) continue;
+          if (this.processIsAlive(existing.pid)) {
+            throw new TutorAdapterError(
+              "COMMAND_IN_PROGRESS",
+              `Tutor command ${existing.commandId} is already executing; retry after it finishes.`,
+              true,
+            );
+          }
+
+          try {
+            await link(temporaryPath, this.reaperLockPath);
+          } catch (reaperError) {
+            if ((reaperError as NodeJS.ErrnoException).code === "EEXIST") {
+              throw new TutorAdapterError(
+                "COMMAND_IN_PROGRESS",
+                "Another tutor process is recovering an abandoned execution lock.",
+                true,
+              );
+            }
+            throw reaperError;
+          }
+          try {
+            const current = await this.readExecutionLock();
+            if (current?.token === existing.token && !this.processIsAlive(current.pid)) {
+              await rm(this.executionLockPath, { force: true });
+            }
+          } finally {
+            await rm(this.reaperLockPath, { force: true });
+          }
+        }
+      }
+    } finally {
+      await rm(temporaryPath, { force: true });
+    }
   }
 
   public async loadPendingCommand(): Promise<AnyTutorCommand | null> {
@@ -176,25 +288,30 @@ export class CliTutorCommandBridge implements TutorCommandBridge {
   }
 
   public async apply(command: AnyTutorCommand, options: ApplyOptions = {}): Promise<Receipt> {
-    await this.preservePendingCommand(command);
-    const directory = await mkdtemp(join(tmpdir(), "amanuensis-tutor-command-"));
-    const commandPath = join(directory, "command.json");
+    const releaseExecutionLock = await this.acquireExecutionLock(command.commandId);
     try {
-      await writeFile(commandPath, `${JSON.stringify(command, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-      const args = ["apply", "--db", this.databasePath, "--command", commandPath];
-      if (options.crashPoint !== undefined) args.push("--crash", options.crashPoint);
+      await this.preservePendingCommand(command);
+      const directory = await mkdtemp(join(tmpdir(), "amanuensis-tutor-command-"));
+      const commandPath = join(directory, "command.json");
       try {
-        const receipt = receiptSchema.parse(JSON.parse(await this.run(args)));
-        await rm(this.pendingPath, { force: true });
-        return receipt;
-      } catch (error) {
-        if (!(error instanceof TutorAdapterError && error.code === "CLI_UNCERTAIN")) {
+        await writeFile(commandPath, `${JSON.stringify(command, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+        const args = ["apply", "--db", this.databasePath, "--command", commandPath];
+        if (options.crashPoint !== undefined) args.push("--crash", options.crashPoint);
+        try {
+          const receipt = receiptSchema.parse(JSON.parse(await this.run(args)));
           await rm(this.pendingPath, { force: true });
+          return receipt;
+        } catch (error) {
+          if (!(error instanceof TutorAdapterError && error.code === "CLI_UNCERTAIN")) {
+            await rm(this.pendingPath, { force: true });
+          }
+          throw error;
         }
-        throw error;
+      } finally {
+        await rm(directory, { recursive: true, force: true });
       }
     } finally {
-      await rm(directory, { recursive: true, force: true });
+      await releaseExecutionLock();
     }
   }
 }
