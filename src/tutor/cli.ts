@@ -11,7 +11,8 @@ import { TutorSession } from "./session.js";
 
 function option(args: string[], name: string, required = true): string | undefined {
   const index = args.indexOf(name);
-  const value = index >= 0 ? args[index + 1] : undefined;
+  const candidate = index >= 0 ? args[index + 1] : undefined;
+  const value = candidate?.startsWith("--") === true ? undefined : candidate;
   if (required && value === undefined) throw new TutorAdapterError("MISSING_OPTION", `Missing ${name}.`);
   return value;
 }

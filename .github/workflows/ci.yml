@@ -56,6 +56,9 @@ jobs:
       - name: Run seam-history acceptance validation
         run: npm run history:acceptance:run
 
+      - name: Run tutoring-adapter acceptance validation
+        run: npm run tutor:acceptance:run
+
       - name: Publish job summary
         if: success()
         run: npm run ci:summary

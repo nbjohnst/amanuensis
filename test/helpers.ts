@@ -10,3 +10,7 @@ export function fixture(name: string): unknown {
 export function historyFixture(name: string): unknown {
   return JSON.parse(readFileSync(resolve(projectRoot, "fixtures/seam-history", name), "utf8"));
 }
+
+export function tutorFixture(name: string): unknown {
+  return JSON.parse(readFileSync(resolve(projectRoot, "fixtures/tutor", name), "utf8"));
+}

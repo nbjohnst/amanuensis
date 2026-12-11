@@ -13,6 +13,8 @@ appendFileSync(summaryPath, [
   "- Strict TypeScript build: passed",
   "- Automated node:test suite: passed",
   "- Twelve-step acceptance fixture: passed",
+  "- Seam-history acceptance fixture: passed",
+  "- Mock provider-switch tutoring fixture: passed",
   "- Fresh-process revision-4 recovery: passed",
   "- Independent export consumer: passed",
   "- Event replay equivalence: passed",

@@ -1,0 +1,17 @@
+{
+  "commandVersion": 1,
+  "commandId": "p2-cmd-hold-ac",
+  "expectedRevision": 0,
+  "action": {
+    "type": "hold",
+    "frame": {
+      "id": "p2-seam-ac-method",
+      "parentId": null,
+      "prompt": "Why and how does the AC method work for 2x² + 3x − 2 = 0?",
+      "objective": "Explain and apply the AC method to factor 2x² + 3x − 2 = 0.",
+      "knownMisunderstanding": "The learner can follow a factoring recipe but cannot explain why splitting the middle term preserves the expression.",
+      "abstractionLevel": "symbolic-procedure",
+      "nextAction": "Find two integers whose product is a×c and whose sum is b."
+    }
+  }
+}

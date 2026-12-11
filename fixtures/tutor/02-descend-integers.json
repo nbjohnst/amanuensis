@@ -1,0 +1,17 @@
+{
+  "commandVersion": 1,
+  "commandId": "p2-cmd-descend-integers",
+  "expectedRevision": 1,
+  "action": {
+    "type": "descend",
+    "frame": {
+      "id": "p2-seam-product-sum",
+      "parentId": "p2-seam-ac-method",
+      "prompt": "Which two integers have product −4 and sum 3?",
+      "objective": "Identify the integer pair 4 and −1 from product and sum constraints.",
+      "knownMisunderstanding": "The learner is unsure how a negative product constrains the signs of the pair.",
+      "abstractionLevel": "integer-relations",
+      "nextAction": "List factor pairs of −4 and check each sum."
+    }
+  }
+}

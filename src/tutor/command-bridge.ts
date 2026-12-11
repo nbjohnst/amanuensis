@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { historyContextSchema, historyExportSchema, type CommandV2 } from "../history-schema.js";
 import { receiptSchema, type Command, type Receipt } from "../schema.js";

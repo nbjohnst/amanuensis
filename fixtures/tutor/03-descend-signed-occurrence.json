@@ -1,0 +1,35 @@
+{
+  "commandVersion": 2,
+  "commandId": "p2-cmd-descend-signed-occurrence",
+  "expectedRevision": 2,
+  "action": {
+    "type": "descend-occurrence",
+    "frame": {
+      "id": "p2-seam-negative-product",
+      "parentId": "p2-seam-product-sum",
+      "prompt": "Why is 4 × (−1) negative?",
+      "objective": "Explain the sign of a positive integer multiplied by a negative integer.",
+      "knownMisunderstanding": "The learner does not yet connect repeated groups of a negative quantity with a negative product.",
+      "abstractionLevel": "concrete-signed-quantity",
+      "nextAction": "Draw four groups of −1."
+    },
+    "occurrence": {
+      "occurrenceId": "p2-occurrence-signed-multiplication",
+      "conceptId": "concept:signed-multiplication",
+      "frameId": "p2-seam-negative-product",
+      "sessionId": "p2-session-signed-multiplication",
+      "parentOccurrenceId": null,
+      "concept": "Signed multiplication as repeated groups of a negative quantity",
+      "parentObjective": "Identify the integer pair 4 and −1 from product and sum constraints.",
+      "exactFracture": "Why is 4 × (−1) negative?",
+      "statedDifficulty": "I do not understand why multiplying four by negative one makes the result negative.",
+      "abstractionLevel": "concrete-signed-quantity",
+      "provenance": {
+        "provenanceVersion": 1,
+        "basis": "observed",
+        "sourceType": "learner",
+        "sourceId": null
+      }
+    }
+  }
+}
