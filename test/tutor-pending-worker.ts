@@ -6,7 +6,10 @@ async function main(): Promise<void> {
   const databasePath = process.argv[2];
   const commandId = process.argv[3];
   const action = process.argv[4] ?? "resume";
-  const crashPoint = process.argv[5] === "after-commit" ? "after-commit" : undefined;
+  const crashPointArgument = process.argv[5];
+  const crashPoint = crashPointArgument === "after-commit" || crashPointArgument === "during-lock-reclamation"
+    ? crashPointArgument
+    : undefined;
   const cliPath = process.argv[6];
   if (databasePath === undefined || commandId === undefined) throw new Error("database path and command ID are required");
   const command: Command = action === "pause"

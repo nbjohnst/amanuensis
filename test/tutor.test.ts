@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, test } from "node:test";
@@ -357,7 +357,7 @@ test("the tutor CLI rejects authorization supplied before a proposal is visible"
 
 interface PendingWorkerOptions {
   action?: "resume" | "pause";
-  crashPoint?: "after-commit";
+  crashPoint?: "after-commit" | "during-lock-reclamation";
   cliPath?: string;
   environment?: NodeJS.ProcessEnv;
 }
@@ -506,6 +506,102 @@ test("a dead tutor process's execution lock is reclaimed without discarding pend
   assert.equal(receipt.revision, 5);
   assert.equal(existsSync(`${path}.tutor-executor.lock`), false);
   assert.equal(existsSync(`${path}.tutor-executor.lock.reaper`), false);
+});
+
+test("process death during stale-lock reclamation preserves pending recovery", async () => {
+  const path = tempDatabase("abandoned-reaper.sqlite");
+  populateTutor(path);
+  const command = {
+    commandVersion: 1 as const,
+    commandId: "reaper-recovery-command",
+    expectedRevision: 4,
+    action: { type: "resume" as const },
+  };
+  const bridge = new CliTutorCommandBridge(path);
+  await assert.rejects(
+    () => bridge.apply(command, { crashPoint: "after-commit" }),
+    (error: unknown) => error instanceof TutorAdapterError && error.code === "CLI_UNCERTAIN",
+  );
+  assert.equal((await bridge.loadPendingCommand())?.commandId, command.commandId);
+
+  const exited = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  assert.equal(exited.status, 0);
+  const deadPid = Number.parseInt(exited.stdout, 10);
+  writeFileSync(`${path}.tutor-executor.lock`, `${JSON.stringify({
+    lockVersion: 1,
+    token: randomUUID(),
+    pid: deadPid,
+    commandId: "stale-before-reaper-crash",
+  })}\n`, { encoding: "utf8", mode: 0o600 });
+
+  const worker = resolve(import.meta.dirname, "tutor-pending-worker.js");
+  const crashed = spawnSync(process.execPath, [
+    worker,
+    path,
+    command.commandId,
+    "resume",
+    "during-lock-reclamation",
+  ], { encoding: "utf8", windowsHide: true });
+  assert.equal(crashed.status, 86);
+  const reaperPath = `${path}.tutor-executor.lock.reaper`;
+  assert.equal(existsSync(reaperPath), true);
+  const abandonedReaper = JSON.parse(readFileSync(reaperPath, "utf8")) as { token: string };
+  assert.equal((await bridge.loadPendingCommand())?.commandId, command.commandId);
+
+  const recovered = await new TutorSession(
+    new CliTutorCommandBridge(path),
+    new MockTutorProvider("recovery-host"),
+  ).retryPending();
+  assert.equal(recovered.receipt.commandId, command.commandId);
+  assert.equal(recovered.receipt.revision, 5);
+  assert.equal(await bridge.loadPendingCommand(), null);
+  assert.equal(existsSync(`${path}.tutor-executor.lock`), false);
+  assert.equal(existsSync(reaperPath), false);
+  assert.equal(existsSync(`${path}.tutor-executor.lock.tmp-${abandonedReaper.token}`), false);
+
+  const db = openDatabase(path, { readonly: true, migrate: false });
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM events WHERE command_id = ?")
+    .get(command.commandId) as { count: number }).count, 1);
+  db.close();
+});
+
+test("an abandoned reaper never removes an active execution owner", async () => {
+  const path = tempDatabase("active-owner-with-reaper.sqlite");
+  populateTutor(path);
+  const activeToken = randomUUID();
+  const activeLock = {
+    lockVersion: 1,
+    token: activeToken,
+    pid: process.pid,
+    commandId: "active-owner",
+  };
+  writeFileSync(`${path}.tutor-executor.lock`, `${JSON.stringify(activeLock)}\n`, {
+    encoding: "utf8",
+    mode: 0o600,
+  });
+  writeFileSync(`${path}.tutor-executor.lock.reaper`, `${JSON.stringify({
+    lockVersion: 1,
+    token: randomUUID(),
+    pid: 2147483647,
+    commandId: "abandoned-reaper",
+  })}\n`, { encoding: "utf8", mode: 0o600 });
+
+  await assert.rejects(
+    () => new CliTutorCommandBridge(path).apply({
+      commandVersion: 1,
+      commandId: "must-not-displace-owner",
+      expectedRevision: 4,
+      action: { type: "resume" },
+    }),
+    (error: unknown) => error instanceof TutorAdapterError && error.code === "COMMAND_IN_PROGRESS",
+  );
+  const persisted = JSON.parse(readFileSync(`${path}.tutor-executor.lock`, "utf8")) as { token: string };
+  assert.equal(persisted.token, activeToken);
+  assert.equal(existsSync(`${path}.tutor-executor.lock.reaper`), true);
+  assert.equal(existsSync(`${path}.tutor-pending.json`), false);
 });
 
 test("live adapters are opt-in, stateless, provider-isolated, and share one canonical context", async () => {
