@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const cli = resolve(root, "dist/src/cli.js");
-const consumer = resolve(root, "dist/src/consumer.js");
+const consumer = resolve(root, "dist/src/history-consumer.js");
 const fixturesDirectory = resolve(root, "fixtures/acceptance");
 const validationDirectory = mkdtempSync(join(tmpdir(), "amanuensis-validation-"));
 const database = resolve(validationDirectory, "state.sqlite");
@@ -84,8 +84,11 @@ try {
 
   const original = JSON.parse(readFileSync(exportPath, "utf8"));
   const replayed = JSON.parse(readFileSync(replayExportPath, "utf8"));
+  assert.equal(original.exportVersion, 2);
+  assert.equal(replayed.exportVersion, 2);
   assert.equal(replayed.sqlSchemaVersion, original.sqlSchemaVersion);
-  assert.equal(replayed.eventFormatVersion, original.eventFormatVersion);
+  assert.deepEqual(replayed.eventFormatVersions, original.eventFormatVersions);
+  assert.equal(replayed.captureLedgerVersion, original.captureLedgerVersion);
   assert.equal(replayed.checkpointVersion, original.checkpointVersion);
   assert.deepEqual(replayed.checkpoint, original.checkpoint);
   assert.deepEqual(replayed.active, original.active);

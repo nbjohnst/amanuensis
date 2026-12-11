@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, test } from "node:test";
-import { validateHandoff } from "../src/consumer.js";
-import { createExport } from "../src/export.js";
+import { validateHistoryHandoff } from "../src/history-consumer.js";
+import { createHistoryExport } from "../src/export.js";
 import { openDatabase, readCheckpoint } from "../src/storage.js";
 import { projectRoot } from "./helpers.js";
 
@@ -66,8 +66,8 @@ test("fresh process resumes the exact deepest paused seam from committed local s
   assert.equal(shown.nextAction, "Draw four groups of −1.");
 
   const db = openDatabase(dbPath, { readonly: true, migrate: false });
-  const exported = createExport(db, () => "2026-12-08T00:00:00.000Z");
+  const exported = createHistoryExport(db, () => "2026-12-08T00:00:00.000Z");
   db.close();
-  const consumed = validateHandoff(exported);
+  const consumed = validateHistoryHandoff(exported);
   assert.equal(consumed.active.frame?.prompt, "Why is 4 × (−1) negative?");
 });

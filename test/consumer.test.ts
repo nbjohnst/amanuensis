@@ -18,10 +18,30 @@ function revisionFourExport() {
     .forEach((name, index) => executeCommand(db, fixture(name), {
       now: () => `2026-01-01T00:00:0${index + 1}.000Z`,
     }));
+  db.exec(`
+    DROP TRIGGER events_require_v2_when_seam_history_active;
+    DROP TRIGGER events_reject_unsupported_versions;
+    DROP INDEX events_event_version_idx;
+    DROP TABLE engine_capabilities;
+    DELETE FROM schema_migrations WHERE version = 3;
+  `);
   const value = createExport(db, () => "2026-02-01T00:00:00.000Z");
   db.close();
   return value;
 }
+
+test("legacy export v1 rejects a schema-3 database instead of misreporting schema 2", () => {
+  const directory = mkdtempSync(join(tmpdir(), "amanuensis-consumer-current-"));
+  directories.push(directory);
+  const db = openDatabase(join(directory, "state.sqlite"));
+  assert.throws(
+    () => createExport(db),
+    (error: unknown) => error instanceof Error
+      && "code" in error
+      && error.code === "EXPORT_SQL_SCHEMA_INCOMPATIBLE",
+  );
+  db.close();
+});
 
 afterEach(() => {
   while (directories.length) rmSync(directories.pop()!, { recursive: true, force: true });

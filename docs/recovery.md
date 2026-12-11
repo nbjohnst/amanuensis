@@ -2,7 +2,7 @@
 
 **Date:** December 9, 2026
 
-This document describes the recovery behavior implemented and automatically tested for the version 1 event, checkpoint, and export formats. It does not define an import feature: Amanuensis never writes an external export back into the authoritative SQLite database.
+This document describes recovery behavior for the immutable version-1 contracts and the unreleased H1 event-v2/capture-ledger extension. It does not define an import feature: Amanuensis never writes an external export back into the authoritative SQLite database.
 
 ## Atomic command boundary
 
@@ -32,13 +32,17 @@ Replay treats the ordered event ledger as recorded data. Before rebuilding a che
 
 Unknown event versions produce `UNKNOWN_EVENT_VERSION`. Invalid or incomplete payloads produce `CORRUPT_EVENT_RECORD`. Column/payload disagreement produces `EVENT_RECORD_MISMATCH`. Replay reads and validates the complete ledger before opening the checkpoint-update transaction, so any of these failures leaves the existing checkpoint projection unchanged.
 
-The replay acceptance check operates on a database backup, replaces only that copy's checkpoint, reconstructs it from events, and compares the resulting authoritative learning state with the original export.
+Mixed replay dispatches each event through its declared immutable version. Event v2 reconstructs both checkpoint v1 and capture ledger v1. Observational entries advance the global revision without changing navigation. Any unsupported, malformed, contradictory, or revision-gapped event stops replay before a checkpoint update transaction begins.
+
+The replay acceptance checks operate on database backups, replace only those copies' checkpoints, reconstruct from events, and compare the resulting checkpoint and, for export v2, complete capture ledger with the originals.
 
 ## Migration safety
 
 Each plain SQL migration and its `schema_migrations` record execute inside one `BEGIN IMMEDIATE` transaction. A failing DDL statement rolls back the entire migration, including earlier DDL in that file, and leaves the prior schema version recorded. Opening a database closes the connection before propagating a migration or compatibility failure.
 
-Automated coverage migrates a populated version-1 database, verifies that its checkpoint and event history survive unchanged, then rebuilds the same checkpoint from those migrated events. A separate injected DDL-name conflict proves that a failed version-2 migration leaves no partially created command-receipt table. Read-only commands also verify SQL schema version 2 rather than silently inspecting a future schema.
+Automated coverage migrates populated version-1 histories through SQL schema 3, verifies checkpoint and event rows survive unchanged, then rebuilds the same checkpoint. Separate injected late-DDL conflicts prove migrations 2 and 3 roll back their earlier statements and migration records. Read-only and writable opens reject unsupported future SQL versions.
+
+Migration 3 installs a database write guard. The first command-v2 history transaction enables it atomically. From then on, direct event-v1 writes and unsupported event versions fail at the database boundary. The H1 writer records still-supported command-v1 non-navigation actions inside event v2; command-v1 hold/descend is rejected because it lacks required occurrence metadata. See `docs/seam-history.md` for the complete compatibility policy.
 
 ## Export validation
 
@@ -74,5 +78,12 @@ Consumer rejection is read-only and therefore cannot alter SQLite. There is deli
 - preservation and replay of a populated history after migration;
 - explicit rejection of unsupported SQL and checkpoint versions;
 - stable CLI diagnostics followed by fresh-process state verification.
+- command-v2 process death before and after commit;
+- duplicate occurrence and micro-loop-entry IDs;
+- stale, cross-occurrence, and history-incomplete command rejection;
+- mixed event-v1/event-v2 replay and capture-ledger equivalence;
+- database-level legacy-writer and unsupported-event guards;
+- independent export-v2 semantic corruption rejection;
+- minimal provider-context selection that excludes unrelated history.
 
 These tests protect deterministic recovery from supported process failures and controlled data rejection. They do not claim recovery from arbitrary storage-device failure, hostile direct database editing, or an operating-system failure that violates SQLite's durability guarantees.

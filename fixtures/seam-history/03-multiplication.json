@@ -1,0 +1,26 @@
+{
+  "commandVersion": 2,
+  "commandId": "h1-cmd-multiplication",
+  "expectedRevision": 2,
+  "action": {
+    "type": "record-micro-loop-entry",
+    "entry": {
+      "entryId": "h1-entry-multiplication",
+      "occurrenceId": "h1-occurrence-dos-a",
+      "loopId": "h1-loop-dos-a",
+      "parentLoopId": null,
+      "attemptId": "h1-attempt-explanation-a",
+      "phase": "buttress",
+      "contentType": "explanation",
+      "exactContent": "Distribute each term: x·x + x·3 + (−3)·x + (−3)·3.",
+      "evidenceId": null,
+      "outcomes": [],
+      "provenance": {
+        "provenanceVersion": 1,
+        "basis": "generated",
+        "sourceType": "human-tutor",
+        "sourceId": null
+      }
+    }
+  }
+}

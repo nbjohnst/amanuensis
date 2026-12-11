@@ -1,0 +1,369 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "captureLedgerVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "occurrences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "occurrenceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "conceptId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "frameId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "sessionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parentOccurrenceId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "concept": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parentObjective": {
+            "type": "string",
+            "minLength": 1
+          },
+          "exactFracture": {
+            "type": "string",
+            "minLength": 1
+          },
+          "statedDifficulty": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "abstractionLevel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "type": "object",
+            "properties": {
+              "provenanceVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "basis": {
+                "type": "string",
+                "enum": [
+                  "observed",
+                  "generated",
+                  "inferred"
+                ]
+              },
+              "sourceType": {
+                "type": "string",
+                "enum": [
+                  "learner",
+                  "human-tutor",
+                  "tutor-model",
+                  "trusted-host"
+                ]
+              },
+              "sourceId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "provenanceVersion",
+              "basis",
+              "sourceType",
+              "sourceId"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "held",
+              "paused",
+              "returned",
+              "resolved"
+            ]
+          },
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 220
+          },
+          "eventRevision": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "occurrenceId",
+          "conceptId",
+          "frameId",
+          "sessionId",
+          "parentOccurrenceId",
+          "concept",
+          "parentObjective",
+          "exactFracture",
+          "statedDifficulty",
+          "abstractionLevel",
+          "provenance",
+          "status",
+          "eventId",
+          "eventRevision",
+          "recordedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "occurrenceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "loopId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "parentLoopId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attemptId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "identify",
+              "decompose",
+              "buttress",
+              "verify",
+              "reintegrate"
+            ]
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "explanation",
+              "analogy",
+              "exercise",
+              "learner-response",
+              "assessment",
+              "uncertainty",
+              "other"
+            ]
+          },
+          "exactContent": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidenceId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcomes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "recognition",
+                "prompted-correctness",
+                "independent-application",
+                "independent-explanation",
+                "reconstruction",
+                "delayed-retention"
+              ]
+            }
+          },
+          "provenance": {
+            "type": "object",
+            "properties": {
+              "provenanceVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "basis": {
+                "type": "string",
+                "enum": [
+                  "observed",
+                  "generated",
+                  "inferred"
+                ]
+              },
+              "sourceType": {
+                "type": "string",
+                "enum": [
+                  "learner",
+                  "human-tutor",
+                  "tutor-model",
+                  "trusted-host"
+                ]
+              },
+              "sourceId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "provenanceVersion",
+              "basis",
+              "sourceType",
+              "sourceId"
+            ],
+            "additionalProperties": false
+          },
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 220
+          },
+          "eventRevision": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "entryId",
+          "occurrenceId",
+          "loopId",
+          "parentLoopId",
+          "attemptId",
+          "phase",
+          "contentType",
+          "exactContent",
+          "evidenceId",
+          "outcomes",
+          "provenance",
+          "eventId",
+          "eventRevision",
+          "recordedAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "captureLedgerVersion",
+    "occurrences",
+    "entries"
+  ],
+  "additionalProperties": false,
+  "$id": "https://amanuensis.local/schemas/capture-ledger.v1.schema.json",
+  "title": "Amanuensis capture ledger v1"
+}

@@ -1,0 +1,17 @@
+{
+  "commandVersion": 1,
+  "commandId": "h1-cmd-hold-parent",
+  "expectedRevision": 0,
+  "action": {
+    "type": "hold",
+    "frame": {
+      "id": "h1-frame-parent",
+      "parentId": null,
+      "prompt": "How can I solve x² − 9 = 0?",
+      "objective": "Solve difference-of-squares equations and explain the factorization.",
+      "knownMisunderstanding": "The relationship between the expanded polynomial and its two factors is not yet secure.",
+      "abstractionLevel": "quadratic-equation",
+      "nextAction": "Compare the polynomial with its factored form."
+    }
+  }
+}

@@ -4,11 +4,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { z } from "zod";
 import { AmanuensisError } from "./errors.js";
-import { createExport } from "./export.js";
+import { createExport, createHistoryExport } from "./export.js";
+import { createHistoryContext, createHistoryReport } from "./history-report.js";
 import { activeFrame, ancestorsFor } from "./state.js";
 import {
   executeCommand,
   openDatabase,
+  readCaptureLedger,
   readCheckpoint,
   rebuildCheckpoint,
   type CrashPoint,
@@ -27,8 +29,10 @@ function usage(): never {
     "  amanuensis init --db <path>",
     "  amanuensis apply --db <path> --command <json> [--crash before-commit|after-commit]",
     "  amanuensis show --db <path>",
-    "  amanuensis export --db <path> --out <json>",
-    "  amanuensis replay-copy --db <path> --copy <path> --out <json>",
+    "  amanuensis export --db <path> --out <json> [--format-version 1|2]",
+    "  amanuensis replay-copy --db <path> --copy <path> --out <json> [--format-version 1|2]",
+    "  amanuensis history --db <path> [--concept-id <id>] [--occurrence-id <id>]",
+    "  amanuensis history-context --db <path> --occurrence-id <id> [--include-related-concept]",
   ].join("\n"));
 }
 
@@ -109,7 +113,8 @@ async function main(): Promise<void> {
     const outputPath = resolve(option(args, "--out")!);
     const db = openDatabase(dbPath, { readonly: true, migrate: false });
     try {
-      const exported = createExport(db);
+      const formatVersion = z.enum(["1", "2"]).parse(option(args, "--format-version", false) ?? "2");
+      const exported = formatVersion === "2" ? createHistoryExport(db) : createExport(db);
       mkdirSync(dirname(outputPath), { recursive: true });
       writeFileSync(outputPath, `${JSON.stringify(exported, null, 2)}\n`, "utf8");
       process.stdout.write(`${JSON.stringify({ output: outputPath, revision: exported.checkpoint.revision })}\n`);
@@ -131,12 +136,48 @@ async function main(): Promise<void> {
     const copy = openDatabase(copyPath);
     try {
       const rebuilt = rebuildCheckpoint(copy);
-      const exported = createExport(copy);
+      const formatVersion = z.enum(["1", "2"]).parse(option(args, "--format-version", false) ?? "2");
+      const exported = formatVersion === "2" ? createHistoryExport(copy) : createExport(copy);
       mkdirSync(dirname(outputPath), { recursive: true });
       writeFileSync(outputPath, `${JSON.stringify(exported, null, 2)}\n`, "utf8");
       process.stdout.write(`${JSON.stringify({ copy: copyPath, output: outputPath, revision: rebuilt.revision })}\n`);
     } finally {
       copy.close();
+    }
+    return;
+  }
+
+  if (subcommand === "history") {
+    const dbPath = resolve(option(args, "--db")!);
+    const conceptId = option(args, "--concept-id", false);
+    const occurrenceId = option(args, "--occurrence-id", false);
+    const db = openDatabase(dbPath, { readonly: true, migrate: false });
+    try {
+      const report = createHistoryReport(readCheckpoint(db), readCaptureLedger(db), {
+        ...(conceptId === undefined ? {} : { conceptId }),
+        ...(occurrenceId === undefined ? {} : { occurrenceId }),
+      });
+      process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    } finally {
+      db.close();
+    }
+    return;
+  }
+
+  if (subcommand === "history-context") {
+    const dbPath = resolve(option(args, "--db")!);
+    const occurrenceId = option(args, "--occurrence-id")!;
+    const db = openDatabase(dbPath, { readonly: true, migrate: false });
+    try {
+      const context = createHistoryContext(
+        readCheckpoint(db),
+        readCaptureLedger(db),
+        occurrenceId,
+        args.includes("--include-related-concept"),
+      );
+      process.stdout.write(`${JSON.stringify(context, null, 2)}\n`);
+    } finally {
+      db.close();
     }
     return;
   }

@@ -1,0 +1,26 @@
+{
+  "commandVersion": 2,
+  "commandId": "h1-cmd-identify-b",
+  "expectedRevision": 9,
+  "action": {
+    "type": "record-micro-loop-entry",
+    "entry": {
+      "entryId": "h1-entry-identify-b",
+      "occurrenceId": "h1-occurrence-dos-b",
+      "loopId": "h1-loop-dos-b",
+      "parentLoopId": null,
+      "attemptId": null,
+      "phase": "identify",
+      "contentType": "uncertainty",
+      "exactContent": "The learner recognizes a similar pattern but cannot yet reconstruct why the middle terms cancel.",
+      "evidenceId": null,
+      "outcomes": ["recognition"],
+      "provenance": {
+        "provenanceVersion": 1,
+        "basis": "inferred",
+        "sourceType": "human-tutor",
+        "sourceId": null
+      }
+    }
+  }
+}

@@ -44,11 +44,17 @@ jobs:
       - name: Build strict TypeScript
         run: npm run build
 
+      - name: Check versioned schema artifacts
+        run: npm run schemas:check
+
       - name: Run automated tests
         run: npm test
 
       - name: Run twelve-step acceptance validation
         run: npm run acceptance:run
+
+      - name: Run seam-history acceptance validation
+        run: npm run history:acceptance:run
 
       - name: Publish job summary
         if: success()

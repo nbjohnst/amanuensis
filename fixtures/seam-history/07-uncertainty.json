@@ -1,0 +1,26 @@
+{
+  "commandVersion": 2,
+  "commandId": "h1-cmd-uncertainty-a",
+  "expectedRevision": 6,
+  "action": {
+    "type": "record-micro-loop-entry",
+    "entry": {
+      "entryId": "h1-entry-uncertainty-a",
+      "occurrenceId": "h1-occurrence-dos-a",
+      "loopId": "h1-loop-dos-a",
+      "parentLoopId": null,
+      "attemptId": "h1-attempt-exercise-a",
+      "phase": "verify",
+      "contentType": "uncertainty",
+      "exactContent": "The learner named both solutions after prompting, but has not independently explained why the factorization works.",
+      "evidenceId": "h1-evidence-assisted-solutions",
+      "outcomes": [],
+      "provenance": {
+        "provenanceVersion": 1,
+        "basis": "inferred",
+        "sourceType": "human-tutor",
+        "sourceId": null
+      }
+    }
+  }
+}

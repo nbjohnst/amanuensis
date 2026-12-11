@@ -26,13 +26,34 @@ npm run acceptance
 npm run validate
 ```
 
-The suite uses `node:test`. It includes real child-process termination before commit and after commit/before acknowledgment.
+The suite uses `node:test`. It includes real child-process termination before commit and after commit/before acknowledgment for both published command v1 and the H1 command-v2 history path.
 
-`npm run acceptance` executes all twelve AC-method fixtures through separate CLI processes, verifies the revision-4 restart, completes revision 12, validates a standalone export, and compares a replayed checkpoint with the original. `npm run validate` runs the build, automated tests, and that acceptance runner in one platform-neutral command.
+`npm run acceptance` executes all twelve AC-method fixtures through separate CLI processes, verifies the revision-4 restart, completes revision 12, validates a standalone export, and compares a replayed checkpoint with the original. `npm run history:acceptance` executes the mixed-version difference-of-squares seam-history scenario. `npm run validate` runs the build, schema consistency check, automated tests, and both acceptance runners in one platform-neutral command.
 
 GitHub Actions is configured to run the same checks on Linux x64, Windows x64, and macOS arm64. See [`docs/cross-platform-validation.md`](docs/cross-platform-validation.md) for executed results and current limitations. The transaction, replay, and rejection guarantees are detailed in [`docs/recovery.md`](docs/recovery.md), and stable CLI failure codes are listed in [`docs/diagnostics.md`](docs/diagnostics.md).
 
-Version 0.2.0 has completed its release-candidate validation but has not been tagged or published. See [`docs/v0.2.0-release-readiness.md`](docs/v0.2.0-release-readiness.md) for the integrity evidence, candidate CI results, compatibility status, and remaining limitations.
+Version 0.2.0 is the released baseline. H1 seam-history work is under development and is not merged or released. See [`docs/seam-history.md`](docs/seam-history.md) for its contracts, legacy policy, inspection commands, and limitations.
+
+## Seam-history development commands
+
+H1 records separate occurrences of recurring conceptual difficulty and exact instructional micro-loop entries. It does not infer mastery from frequency or assisted correctness.
+
+```sh
+npm run history:acceptance
+
+node dist/src/cli.js history \
+  --db <state.sqlite> \
+  --concept-id concept:difference-of-squares
+
+node dist/src/cli.js export \
+  --db <state.sqlite> \
+  --out <history-export.json> \
+  --format-version 2
+
+node dist/src/history-consumer.js <history-export.json>
+```
+
+Use `history-context --occurrence-id <id>` for a minimal selected context. Add `--include-related-concept` only when related history is intentionally required; unrelated learner history is never included by that selector.
 
 ## Deepest-detour restart demo
 
@@ -81,8 +102,10 @@ Create the versioned JSON handoff and validate it with the independent read-only
 
 ```sh
 npm run export:demo
-node dist/src/consumer.js .demo/export.json
+node dist/src/history-consumer.js .demo/export.json
 ```
+
+On SQL schema 3, export and replay-copy default to export version 2. The frozen export-v1 path accepts only an actual schema-2 database and fails explicitly rather than labeling a schema-3 database as schema 2.
 
 Rebuild a checkpoint from ordered events in a SQLite backup and export the rebuilt copy:
 
@@ -90,7 +113,8 @@ Rebuild a checkpoint from ordered events in a SQLite backup and export the rebui
 node dist/src/cli.js replay-copy \
   --db .demo/amanuensis.sqlite \
   --copy .demo/replayed.sqlite \
-  --out .demo/replayed-export.json
+  --out .demo/replayed-export.json \
+  --format-version 2
 ```
 
 The automated replay test deliberately replaces the copied checkpoint, rebuilds it from events, and compares the complete rebuilt export with the original using one fixed export timestamp. Unknown, malformed, incomplete, and internally inconsistent event records are rejected before the checkpoint is updated.
@@ -103,15 +127,17 @@ One transaction commits the ordered event, checkpoint projection, and receipt. E
 
 ## Versions and files
 
-- SQL schema: version 2 in `migrations/001_initial.sql` and `migrations/002_command_receipts.sql`
-- Event format: version 1, validated in `src/schema.ts`
+- SQL schema: version 3, adding `migrations/003_seam_history.sql`
+- Event formats: immutable version 1 in `src/schema.ts`; version 2 in `src/history-schema.ts`
 - Checkpoint: version 1 in `schemas/checkpoint.v1.schema.json` and `src/schema.ts`
-- Export: version 1, validated independently by `src/consumer.ts`
+- Capture ledger: version 1 in `src/history-schema.ts`
+- Exports: immutable version 1 in `src/schema.ts`; version 2 independently validated by `src/history-consumer.ts`
 - Acceptance sequence: `fixtures/acceptance/01-*.json` through `12-*.json`
+- Seam-history sequence: `fixtures/seam-history/01-*.json` through `10-*.json`
 - Older migration fixture: `fixtures/older-schema-v1.sql`
 
 ## Deliberately deferred
 
-There is no GUI, Android client, service, graph database, live model adapter, or Rust component. Models can propose command JSON but cannot write SQLite directly.
+There is no GUI, Android client, service, graph database, live model adapter, or Rust component. Models can propose command JSON but cannot write SQLite directly. The H1 branch does not implement teacher authentication or a dashboard.
 
 The two-model fresh-chat handoff remains a manual check rather than part of the automated suite. It was performed on December 9, 2026 with fresh Google Gemini and OpenAI ChatGPT conversations, followed by a real command-mediated transition and re-export. See [`docs/handoff-validation.md`](docs/handoff-validation.md) for the results, limitations, and discrepancies.
