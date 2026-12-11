@@ -168,6 +168,13 @@ function assertEvidenceEntryConsistency(input: MicroLoopEntryInput, evidence: Ev
     "OUTCOME_ASSISTANCE_MISMATCH",
     "Unassisted evidence cannot be labeled as prompted correctness.",
   );
+  const hasCorrectAssessment = evidence.assessment.factoring === "correct"
+    || evidence.assessment.explanation === "correct";
+  invariant(
+    !input.outcomes.includes("prompted-correctness") || hasCorrectAssessment,
+    "OUTCOME_ASSESSMENT_MISMATCH",
+    "Prompted correctness requires at least one explicitly correct assessment component.",
+  );
 }
 
 function applyLegacyAction(

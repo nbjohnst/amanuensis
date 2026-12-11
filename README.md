@@ -32,7 +32,7 @@ The suite uses `node:test`. It includes real child-process termination before co
 
 GitHub Actions is configured to run the same checks on Linux x64, Windows x64, and macOS arm64. See [`docs/cross-platform-validation.md`](docs/cross-platform-validation.md) for executed results and current limitations. The transaction, replay, and rejection guarantees are detailed in [`docs/recovery.md`](docs/recovery.md), and stable CLI failure codes are listed in [`docs/diagnostics.md`](docs/diagnostics.md).
 
-Version 0.2.0 is the released baseline. H1 seam-history work is under development and is not merged or released. See [`docs/seam-history.md`](docs/seam-history.md) for its contracts, legacy policy, inspection commands, and limitations.
+Version 0.2.0 is the released baseline. H1 seam-history is merged on `main` but remains unreleased. See [`docs/seam-history.md`](docs/seam-history.md) for its contracts, legacy policy, inspection commands, and limitations.
 
 ## Seam-history development commands
 
@@ -54,6 +54,62 @@ node dist/src/history-consumer.js <history-export.json>
 ```
 
 Use `history-context --occurrence-id <id>` for a minimal selected context. Add `--include-related-concept` only when related history is intentionally required; unrelated learner history is never included by that selector.
+
+## P2 tutoring adapter
+
+P2 adds a thin provider-neutral CLI around the trusted Amanuensis CLI. Providers receive a scoped authoritative context and may return instruction plus an advisory semantic action. The trusted host supplies command IDs, revisions, frame and occurrence IDs, and exact learner responses. Providers never write SQLite and a model proposal is never proof that a command committed.
+
+Run the deterministic mock-provider handoff:
+
+```sh
+npm run tutor:acceptance
+```
+
+Inspect a saved session without mutation:
+
+```sh
+node dist/src/tutor/cli.js \
+  --db <state.sqlite> \
+  --provider mock-a \
+  --message ""
+```
+
+Mutation is deliberately two-step. First generate and inspect a concrete proposal; the response contains `proposalPreviewId` and the complete `concreteCommand` but does not mutate state. Then approve that exact stored command in a separate process without another provider call:
+
+```sh
+node dist/src/tutor/cli.js --db <state.sqlite> --provider mock-a --message /resume
+node dist/src/tutor/cli.js --db <state.sqlite> --approve <proposal-preview-id>
+
+node dist/src/tutor/cli.js --db <state.sqlite> --provider mock-a --message /teach
+node dist/src/tutor/cli.js --db <state.sqlite> --approve <proposal-preview-id>
+
+node dist/src/tutor/cli.js \
+  --db <state.sqlite> \
+  --provider mock-a \
+  --message "Four groups of −1 combine to −4." \
+  --assistance prompted
+node dist/src/tutor/cli.js --db <state.sqlite> --approve <proposal-preview-id>
+```
+
+The former `--authorize` option is rejected because it would grant permission before the concrete proposal is visible.
+
+If a trusted CLI process ends without a receipt or explicit rejection, the adapter preserves the exact command in an owner-only recovery file. Retry it after restart without contacting a provider again:
+
+```sh
+node dist/src/tutor/cli.js --db <state.sqlite> --retry-pending
+```
+
+OpenAI and Gemini calls require `--live`, provider-specific API credentials, and an explicitly configured model ID:
+
+```sh
+OPENAI_API_KEY=... AMANUENSIS_OPENAI_MODEL=... \
+  node dist/src/tutor/cli.js --db <state.sqlite> --provider openai --message "" --live
+
+GEMINI_API_KEY=... AMANUENSIS_GEMINI_MODEL=... \
+  node dist/src/tutor/cli.js --db <state.sqlite> --provider gemini --message "" --live
+```
+
+Ordinary tests and CI never make provider calls. See [`docs/p2-tutoring-adapter.md`](docs/p2-tutoring-adapter.md) for the protocol, security boundary, and manual validation procedure.
 
 ## Deepest-detour restart demo
 
@@ -138,6 +194,6 @@ One transaction commits the ordered event, checkpoint projection, and receipt. E
 
 ## Deliberately deferred
 
-There is no GUI, Android client, service, graph database, live model adapter, or Rust component. Models can propose command JSON but cannot write SQLite directly. The H1 branch does not implement teacher authentication or a dashboard.
+There is no GUI, Android client, service, graph database, orchestration framework, or Rust component. P2 contains opt-in OpenAI and Gemini adapters, but models can only propose semantic actions and cannot write SQLite directly. Amanuensis does not implement teacher authentication or a dashboard.
 
 The two-model fresh-chat handoff remains a manual check rather than part of the automated suite. It was performed on December 9, 2026 with fresh Google Gemini and OpenAI ChatGPT conversations, followed by a real command-mediated transition and re-export. See [`docs/handoff-validation.md`](docs/handoff-validation.md) for the results, limitations, and discrepancies.

@@ -5,6 +5,7 @@ dist/
 *.sqlite-shm
 *.sqlite-wal
 *.sqlite-journal
+*.tutor-pending.json
 coverage/
 
 # Local credentials and environment configuration

@@ -1,6 +1,6 @@
 # Seam History and Instructional Micro-Loops
 
-**Development feature:** H1 on `feature/p2-h1-seam-history`
+**Status:** H1 merged on `main`; not included in the published v0.2.0 tag
 
 **Baseline:** v0.2.0
 
@@ -111,7 +111,7 @@ Export v1 and its independent consumer remain frozen for historical schema-2 han
 
 Ordinary micro-loop capture is permitted only for the active, unpaused occurrence. H1 does not provide a retrospective-annotation operation. An inactive occurrence produces `INACTIVE_OCCURRENCE`, and a paused active occurrence produces `PAUSED`; both leave authoritative state unchanged.
 
-When an entry links evidence, an observed learner-response entry must exactly equal the recorded evidence response. Assisted evidence cannot carry `independent-application` or `independent-explanation`, and unassisted evidence cannot carry `prompted-correctness`. The writer, mixed-version replay, and independent export-v2 consumer all enforce these consistency rules.
+When an entry links evidence, an observed learner-response entry must exactly equal the recorded evidence response. Assisted evidence cannot carry `independent-application` or `independent-explanation`, and unassisted evidence cannot carry `prompted-correctness`. Prompted correctness additionally requires at least one explicitly correct assessment component; unknown or wholly incorrect assessment cannot support that observation. The writer, mixed-version replay, and independent export-v2 consumer all enforce these consistency rules.
 
 ## Acceptance fixture
 
@@ -124,4 +124,4 @@ This produces a mixed version-1/version-2 history by design and proves that lega
 
 ## Deliberate limits
 
-H1 does not add teacher accounts, permissions, multi-learner storage, predictive retention scoring, autonomous mastery, multiple suspended roots, a dashboard, provider APIs, live model calls, or a new resolution rule. The tutoring adapter remains paused until this history contract is reviewed.
+H1 does not add teacher accounts, permissions, multi-learner storage, predictive retention scoring, autonomous mastery, multiple suspended roots, a dashboard, or a new resolution rule. The separate P2 adapter consumes H1 through scoped read projections and trusted CLI commands; it does not change the H1 contracts.
