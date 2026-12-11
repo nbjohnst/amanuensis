@@ -85,5 +85,34 @@ Consumer rejection is read-only and therefore cannot alter SQLite. There is deli
 - database-level legacy-writer and unsupported-event guards;
 - independent export-v2 semantic corruption rejection;
 - minimal provider-context selection that excludes unrelated history.
+- tutor-process exclusion across pending publication, CLI execution, and cleanup;
+- exact pending-command recovery after acknowledgment loss;
+- actual process exit during stale execution-lock reclamation;
+- automatic recovery of an abandoned reaper and its owner temporary file;
+- refusal to remove an execution lock owned by a live process.
 
 These tests protect deterministic recovery from supported process failures and controlled data rejection. They do not claim recovery from arbitrary storage-device failure, hostile direct database editing, or an operating-system failure that violates SQLite's durability guarantees.
+
+## Tutoring-adapter lock recovery
+
+The tutoring adapter uses three database-adjacent artifacts. None is authoritative learning state:
+
+- `<database>.tutor-pending.json` stores the exact uncertain command and command ID;
+- `<database>.tutor-executor.lock` gives one live process ownership of publish → execute → cleanup;
+- `<database>.tutor-executor.lock.reaper` serializes reclamation of an executor abandoned by a dead process.
+
+Each lock contains a format version, random owner token, process ID, and command ID. A live executor always wins: the adapter returns `COMMAND_IN_PROGRESS` without changing the executor, reaper, database, or pending command. If a reaper owner dies, the next process verifies that both recorded owners are dead, removes the abandoned reaper and its token-specific temporary file, and restarts acquisition. An uncertain pending command is not removed until its exact retry produces the original receipt or an explicit deterministic rejection.
+
+The automated recovery test creates a committed-but-unacknowledged command, starts reclamation of a separate abandoned executor, terminates that reaper process after it owns the reaper lock, and then retries from a fresh process. The retry recovers the original revision-5 receipt, leaves exactly one event, and removes only the dead owners' lock artifacts. A separate test places an abandoned reaper beside an executor owned by the test's live process and verifies that the active token remains unchanged.
+
+### Manual recovery of corrupt or unverifiable locks
+
+Use manual cleanup only when the adapter reports `CORRUPT_EXECUTION_LOCK` or `CORRUPT_REAPER_LOCK`, or when operating-system process inspection cannot establish the owner's state automatically.
+
+1. Stop every Amanuensis tutor process that can access the specific database. Do not perform this procedure while any tutor writer may still be active.
+2. Copy the exact pending, executor, reaper, and token-specific temporary files to a diagnostic directory. Preserve the SQLite database and its WAL/SHM files as a unit.
+3. Inspect the lock JSON and confirm that each recorded process ID no longer exists. If ownership cannot be proven dead, leave the files in place and investigate instead of deleting them.
+4. Remove only the explicitly inspected reaper file and its exact `.tmp-<token>` file, then the explicitly inspected executor file. Do not use recursive deletion, broad globs, or remove the pending command.
+5. Run `node dist/src/tutor/cli.js --db <database> --retry-pending`. The core's command-ID lookup will return the original receipt if the command committed, or apply it once if it did not.
+
+If the pending JSON is itself corrupt, preserve it and the database for diagnosis. Do not guess or regenerate the command ID, expected revision, learner response, evidence assessment, or authorization.

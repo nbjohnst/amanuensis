@@ -6,6 +6,9 @@ dist/
 *.sqlite-wal
 *.sqlite-journal
 *.tutor-pending.json
+*.tutor-executor.lock
+*.tutor-executor.lock.*
+*.tutor-proposals/
 coverage/
 
 # Local credentials and environment configuration
