@@ -10,17 +10,20 @@ import {
 import { TutorAdapterError, tutorInvariant } from "./errors.js";
 import { parseProviderResponse, type TutorProposal, type TutorProvider } from "./provider.js";
 
-export interface TutorTurnOptions extends ApplyOptions {
-  authorizeMutation?: boolean;
+export interface TutorPreviewOptions {
   assistance?: EvidenceInput["assistance"];
 }
 
-export interface TutorTurnResult {
+export interface TutorPreviewResult {
   providerId: string;
   contextBefore: TutorContext;
   instructionalText: string;
   proposal: TutorProposal | null;
   command: AnyTutorCommand | null;
+}
+
+export interface TutorExecutionResult {
+  command: AnyTutorCommand;
   receipt: Receipt | null;
   contextAfter: TutorContext;
 }
@@ -168,20 +171,18 @@ export class TutorSession {
     } satisfies CommandV2;
   }
 
-  public async turn(learnerMessage: string, options: TutorTurnOptions = {}): Promise<TutorTurnResult> {
+  public async preview(learnerMessage: string, options: TutorPreviewOptions = {}): Promise<TutorPreviewResult> {
     tutorInvariant(this.pendingCommand === null, "RETRY_REQUIRED", "Retry or discard the pending command before another turn.");
     const contextBefore = await this.bridge.loadContext();
     const providerOutput = await this.provider.generate(contextBefore, learnerMessage);
     const response = parseProviderResponse(providerOutput);
-    if (response.proposal === null || options.authorizeMutation !== true) {
+    if (response.proposal === null) {
       return {
         providerId: this.provider.id,
         contextBefore,
         instructionalText: response.instructionalText,
         proposal: response.proposal,
         command: null,
-        receipt: null,
-        contextAfter: contextBefore,
       };
     }
 
@@ -192,6 +193,17 @@ export class TutorSession {
       learnerMessage,
       options.assistance,
     );
+    return {
+      providerId: this.provider.id,
+      contextBefore,
+      instructionalText: response.instructionalText,
+      proposal: response.proposal,
+      command,
+    };
+  }
+
+  public async executeExact(command: AnyTutorCommand, options: ApplyOptions = {}): Promise<TutorExecutionResult> {
+    tutorInvariant(this.pendingCommand === null, "RETRY_REQUIRED", "Retry or discard the pending command before another command.");
     this.pendingCommand = command;
     try {
       const receipt = await this.bridge.apply(command, options);
@@ -203,10 +215,6 @@ export class TutorSession {
         "Reloaded authoritative state does not match the committed receipt.",
       );
       return {
-        providerId: this.provider.id,
-        contextBefore,
-        instructionalText: response.instructionalText,
-        proposal: response.proposal,
         command,
         receipt,
         contextAfter,

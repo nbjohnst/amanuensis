@@ -26,6 +26,10 @@ function tutor(provider, message, extra = []) {
   ]);
 }
 
+function approve(previewId) {
+  return run(tutorCli, ["--db", database, "--approve", previewId]);
+}
+
 try {
   assert.equal(run(coreCli, ["init", "--db", database]).revision, 0);
   const fixtures = readdirSync(fixtureDirectory)
@@ -53,16 +57,30 @@ try {
   assert.equal(providerAInitial.authoritativeBefore.nextAction, "Draw four groups of −1.");
   assert.equal(providerAInitial.committedReceipt, null);
 
-  const resumed = tutor("mock-a", "/resume", ["--authorize"]);
+  const resumePreview = tutor("mock-a", "/resume");
+  assert.equal(resumePreview.authoritativeAfter.revision, 4);
+  assert.equal(resumePreview.committedReceipt, null);
+  assert.equal(resumePreview.concreteCommand.expectedRevision, 4);
+  const resumed = approve(resumePreview.proposalPreviewId);
   assert.equal(resumed.committedReceipt.revision, 5);
   assert.equal(resumed.authoritativeAfter.pause.paused, false);
+  assert.deepEqual(resumed.approvedCommand, resumePreview.concreteCommand);
 
-  const instructed = tutor("mock-a", "/teach", ["--authorize"]);
+  const instructionPreview = tutor("mock-a", "/teach");
+  assert.equal(instructionPreview.authoritativeAfter.revision, 5);
+  assert.equal(instructionPreview.committedReceipt, null);
+  const instructed = approve(instructionPreview.proposalPreviewId);
   assert.equal(instructed.committedReceipt.revision, 6);
   assert.equal(instructed.authoritativeAfter.entryCount, 1);
+  assert.deepEqual(instructed.approvedCommand, instructionPreview.concreteCommand);
 
   const learnerResponse = "Four groups of −1 combine to −4, so the product is negative.";
-  const evidenced = tutor("mock-a", learnerResponse, ["--authorize", "--assistance", "prompted"]);
+  const evidencePreview = tutor("mock-a", learnerResponse, ["--assistance", "prompted"]);
+  assert.equal(evidencePreview.authoritativeAfter.revision, 6);
+  assert.equal(evidencePreview.committedReceipt, null);
+  assert.equal(evidencePreview.concreteCommand.action.evidence.response, learnerResponse);
+  assert.equal(evidencePreview.concreteCommand.action.evidence.assistance, "prompted");
+  const evidenced = approve(evidencePreview.proposalPreviewId);
   assert.equal(evidenced.committedReceipt.revision, 7);
   assert.equal(evidenced.authoritativeAfter.activePrompt, "Why is 4 × (−1) negative?");
   assert.deepEqual(evidenced.authoritativeAfter.returnPath, ["p2-seam-product-sum", "p2-seam-ac-method"]);
@@ -112,6 +130,7 @@ try {
     evidenceCount: providerB.authoritativeBefore.evidenceCount,
     resolutionCount: providerB.authoritativeBefore.resolutionCount,
     providers: [providerAInitial.provider, providerB.provider],
+    exactProposalApproval: true,
     liveProviders: false,
   }, null, 2)}\n`);
 } finally {

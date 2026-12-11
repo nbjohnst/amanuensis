@@ -7,6 +7,7 @@ import { MockTutorProvider } from "./providers/mock.js";
 import { OpenAiTutorProvider } from "./providers/openai.js";
 import { GeminiTutorProvider } from "./providers/gemini.js";
 import type { TutorProvider } from "./provider.js";
+import { ProposalPreviewStore } from "./proposal-store.js";
 import { TutorSession } from "./session.js";
 
 function option(args: string[], name: string, required = true): string | undefined {
@@ -56,6 +57,13 @@ async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const dbPath = resolve(option(args, "--db")!);
   const bridge = new CliTutorCommandBridge(dbPath);
+  const previews = new ProposalPreviewStore(dbPath);
+  if (args.includes("--authorize")) {
+    throw new TutorAdapterError(
+      "UNSUPPORTED_OPTION",
+      "--authorize cannot approve an unseen model action. Preview the proposal, then use --approve <preview-id>.",
+    );
+  }
   if (args.includes("--retry-pending")) {
     const session = new TutorSession(bridge, new MockTutorProvider("recovery-host"));
     const recovered = await session.retryPending();
@@ -65,9 +73,29 @@ async function main(): Promise<void> {
     }, null, 2)}\n`);
     return;
   }
+  const approvalId = option(args, "--approve", false);
+  if (approvalId !== undefined) {
+    const preview = await previews.load(approvalId);
+    const session = new TutorSession(bridge, new MockTutorProvider("approval-host"));
+    try {
+      const executed = await session.executeExact(preview.command);
+      await previews.remove(approvalId);
+      process.stdout.write(`${JSON.stringify({
+        previewId: preview.previewId,
+        provider: preview.providerId,
+        instructionalText: preview.instructionalText,
+        approvedCommand: preview.command,
+        committedReceipt: executed.receipt,
+        authoritativeAfter: contextSummary(executed.contextAfter),
+      }, null, 2)}\n`);
+      return;
+    } catch (error) {
+      await previews.remove(approvalId);
+      throw error;
+    }
+  }
   const providerName = option(args, "--provider")!;
   const learnerMessage = option(args, "--message", false) ?? "";
-  const authorizeMutation = args.includes("--authorize");
   const live = args.includes("--live");
   const assistanceRaw = option(args, "--assistance", false);
   const assistance = assistanceRaw === undefined
@@ -75,17 +103,26 @@ async function main(): Promise<void> {
     : z.enum(["none", "hint", "worked-example", "prompted"]).parse(assistanceRaw);
 
   const session = new TutorSession(bridge, providerFor(providerName, live));
-  const result = await session.turn(learnerMessage, {
-    authorizeMutation,
+  const result = await session.preview(learnerMessage, {
     ...(assistance === undefined ? {} : { assistance }),
   });
+  const preview = result.command === null || result.proposal === null
+    ? null
+    : await previews.save({
+      providerId: result.providerId,
+      instructionalText: result.instructionalText,
+      proposal: result.proposal,
+      command: result.command,
+    });
   process.stdout.write(`${JSON.stringify({
     provider: result.providerId,
     authoritativeBefore: contextSummary(result.contextBefore),
     instructionalText: result.instructionalText,
     proposedAction: result.proposal,
-    committedReceipt: result.receipt,
-    authoritativeAfter: contextSummary(result.contextAfter),
+    proposalPreviewId: preview?.previewId ?? null,
+    concreteCommand: preview?.command ?? null,
+    committedReceipt: null,
+    authoritativeAfter: contextSummary(result.contextBefore),
   }, null, 2)}\n`);
 }
 

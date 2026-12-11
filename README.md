@@ -57,7 +57,7 @@ Use `history-context --occurrence-id <id>` for a minimal selected context. Add `
 
 ## P2 tutoring adapter
 
-P2 adds a thin provider-neutral CLI around the trusted Amanuensis CLI. Providers receive a scoped authoritative context and may return instruction plus an advisory semantic action. The trusted host supplies command IDs, revisions, frame and occurrence IDs, exact learner responses, and authorization. Providers never write SQLite and a model proposal is never proof that a command committed.
+P2 adds a thin provider-neutral CLI around the trusted Amanuensis CLI. Providers receive a scoped authoritative context and may return instruction plus an advisory semantic action. The trusted host supplies command IDs, revisions, frame and occurrence IDs, and exact learner responses. Providers never write SQLite and a model proposal is never proof that a command committed.
 
 Run the deterministic mock-provider handoff:
 
@@ -74,18 +74,24 @@ node dist/src/tutor/cli.js \
   --message ""
 ```
 
-Mutations require `--authorize`; evidence also requires a trusted assistance level:
+Mutation is deliberately two-step. First generate and inspect a concrete proposal; the response contains `proposalPreviewId` and the complete `concreteCommand` but does not mutate state. Then approve that exact stored command in a separate process without another provider call:
 
 ```sh
-node dist/src/tutor/cli.js --db <state.sqlite> --provider mock-a --message /resume --authorize
-node dist/src/tutor/cli.js --db <state.sqlite> --provider mock-a --message /teach --authorize
+node dist/src/tutor/cli.js --db <state.sqlite> --provider mock-a --message /resume
+node dist/src/tutor/cli.js --db <state.sqlite> --approve <proposal-preview-id>
+
+node dist/src/tutor/cli.js --db <state.sqlite> --provider mock-a --message /teach
+node dist/src/tutor/cli.js --db <state.sqlite> --approve <proposal-preview-id>
+
 node dist/src/tutor/cli.js \
   --db <state.sqlite> \
   --provider mock-a \
   --message "Four groups of −1 combine to −4." \
-  --assistance prompted \
-  --authorize
+  --assistance prompted
+node dist/src/tutor/cli.js --db <state.sqlite> --approve <proposal-preview-id>
 ```
+
+The former `--authorize` option is rejected because it would grant permission before the concrete proposal is visible.
 
 If a trusted CLI process ends without a receipt or explicit rejection, the adapter preserves the exact command in an owner-only recovery file. Retry it after restart without contacting a provider again:
 

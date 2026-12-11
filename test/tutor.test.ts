@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, test } from "node:test";
 import { CliTutorCommandBridge } from "../src/tutor/command-bridge.js";
 import { TutorAdapterError } from "../src/tutor/errors.js";
@@ -122,23 +123,28 @@ test("trusted CLI bridge completes resume, instruction, evidence, and fresh-prov
     idFactory("provider-a"),
   );
 
-  const readOnly = await sessionA.turn("");
-  assert.equal(readOnly.receipt, null);
-  assert.equal(readOnly.contextAfter.revision, 4);
+  const readOnly = await sessionA.preview("");
+  assert.equal(readOnly.command, null);
+  assert.equal(readOnly.contextBefore.revision, 4);
 
-  const resumed = await sessionA.turn("/resume", { authorizeMutation: true });
+  const resumePreview = await sessionA.preview("/resume");
+  assert.ok(resumePreview.command);
+  const resumed = await sessionA.executeExact(resumePreview.command);
   assert.equal(resumed.receipt?.revision, 5);
   assert.equal(resumed.contextAfter.pause.paused, false);
 
-  const instructed = await sessionA.turn("/teach", { authorizeMutation: true });
+  const instructionPreview = await sessionA.preview("/teach");
+  assert.ok(instructionPreview.command);
+  const instructed = await sessionA.executeExact(instructionPreview.command);
   assert.equal(instructed.receipt?.revision, 6);
   assert.equal(instructed.contextAfter.occurrenceHistory?.entries.length, 1);
 
   const exactResponse = "Four groups of −1 combine to −4, so 4 × (−1) is negative.";
-  const evidenced = await sessionA.turn(exactResponse, {
-    authorizeMutation: true,
+  const evidencePreview = await sessionA.preview(exactResponse, {
     assistance: "prompted",
   });
+  assert.ok(evidencePreview.command);
+  const evidenced = await sessionA.executeExact(evidencePreview.command);
   assert.equal(evidenced.receipt?.revision, 7);
   assert.equal(evidenced.contextAfter.activeFrame?.id, "p2-seam-negative-product");
   assert.deepEqual(evidenced.contextAfter.returnPath, ["p2-seam-product-sum", "p2-seam-ac-method"]);
@@ -148,7 +154,7 @@ test("trusted CLI bridge completes resume, instruction, evidence, and fresh-prov
   assert.equal(evidenced.contextAfter.resolutions.length, 0);
 
   const sessionB = new TutorSession(new CliTutorCommandBridge(path), new MockTutorProvider("mock-b"));
-  const recovered = await sessionB.turn("");
+  const recovered = await sessionB.preview("");
   assert.equal(recovered.providerId, "mock-b");
   assert.equal(recovered.contextBefore.revision, 7);
   assert.equal(recovered.contextBefore.activeFrame?.prompt, "Why is 4 × (−1) negative?");
@@ -186,7 +192,7 @@ test("malformed and unauthorized provider proposals never reach the CLI", async 
     populateTutor(path);
     const session = new TutorSession(new CliTutorCommandBridge(path), item.provider, idFactory(item.provider.id));
     await assert.rejects(
-      () => session.turn("learner response", { authorizeMutation: true, assistance: "none" }),
+      () => session.preview("learner response", { assistance: "none" }),
       (error: unknown) => error instanceof TutorAdapterError && error.code === item.code,
     );
     const db = openDatabase(path, { readonly: true, migrate: false });
@@ -218,7 +224,7 @@ test("the trusted host rejects a signed-multiplication mastery claim before CLI 
   };
   const session = new TutorSession(new CliTutorCommandBridge(path), provider, idFactory("mastery"));
   await assert.rejects(
-    () => session.turn("I think it is negative.", { authorizeMutation: true, assistance: "none" }),
+    () => session.preview("I think it is negative.", { assistance: "none" }),
     (error: unknown) => error instanceof TutorAdapterError && error.code === "UNAUTHORIZED_MASTERY_CLAIM",
   );
   const verifyDb = openDatabase(path, { readonly: true, migrate: false });
@@ -245,8 +251,10 @@ test("a stale proposal is rejected without being silently rebased", async () => 
     },
   };
   const session = new TutorSession(new CliTutorCommandBridge(path), racingProvider, idFactory("stale"));
+  const preview = await session.preview("/resume");
+  assert.ok(preview.command);
   await assert.rejects(
-    () => session.turn("/resume", { authorizeMutation: true }),
+    () => session.executeExact(preview.command!),
     (error: unknown) => error instanceof TutorAdapterError && error.code === "STALE_REVISION",
   );
   const db = openDatabase(path, { readonly: true, migrate: false });
@@ -263,8 +271,10 @@ test("lost acknowledgment preserves the exact command for an idempotent retry", 
     new MockTutorProvider("mock-a"),
     idFactory("lost-ack"),
   );
+  const preview = await session.preview("/resume");
+  assert.ok(preview.command);
   await assert.rejects(
-    () => session.turn("/resume", { authorizeMutation: true, crashPoint: "after-commit" }),
+    () => session.executeExact(preview.command!, { crashPoint: "after-commit" }),
     (error: unknown) => error instanceof TutorAdapterError && error.code === "CLI_UNCERTAIN",
   );
   assert.equal(existsSync(`${path}.tutor-pending.json`), true);
@@ -293,13 +303,104 @@ test("provider failures produce no false receipt or persistent mutation", async 
   };
   const session = new TutorSession(new CliTutorCommandBridge(path), provider);
   await assert.rejects(
-    () => session.turn("hello", { authorizeMutation: true }),
+    () => session.preview("hello"),
     (error: unknown) => error instanceof TutorAdapterError && error.code === "PROVIDER_NETWORK",
   );
   const db = openDatabase(path, { readonly: true, migrate: false });
   assert.equal(readCheckpoint(db).revision, 4);
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM command_receipts").get() as { count: number }).count, 4);
   db.close();
+});
+
+test("approval executes the exact preview without regenerating the provider proposal", async () => {
+  const path = tempDatabase("exact-approval.sqlite");
+  populateTutor(path);
+  let providerCalls = 0;
+  const provider: TutorProvider = {
+    id: "counted-provider",
+    generate: async () => {
+      providerCalls += 1;
+      return wire("Resume the visual study.", { type: "resume" });
+    },
+  };
+  const session = new TutorSession(new CliTutorCommandBridge(path), provider, idFactory("exact"));
+  const preview = await session.preview("please continue");
+  assert.ok(preview.command);
+  assert.equal(preview.command.expectedRevision, 4);
+  assert.equal(providerCalls, 1);
+
+  const approvedCommand = structuredClone(preview.command);
+  const executed = await session.executeExact(approvedCommand);
+  assert.equal(executed.receipt?.commandId, approvedCommand.commandId);
+  assert.equal(executed.receipt?.revision, 5);
+  assert.equal(providerCalls, 1, "approval must not call the provider again");
+});
+
+test("the tutor CLI rejects authorization supplied before a proposal is visible", () => {
+  const path = tempDatabase("preauthorization.sqlite");
+  populateTutor(path);
+  const tutorCli = resolve(import.meta.dirname, "../src/tutor/cli.js");
+  const result = spawnSync(process.execPath, [
+    tutorCli,
+    "--db", path,
+    "--provider", "mock-a",
+    "--message", "/resume",
+    "--authorize",
+  ], { encoding: "utf8", windowsHide: true });
+  assert.equal(result.status, 1);
+  assert.equal((JSON.parse(result.stderr) as { code: string }).code, "UNSUPPORTED_OPTION");
+  const db = openDatabase(path, { readonly: true, migrate: false });
+  assert.equal(readCheckpoint(db).revision, 4);
+  db.close();
+});
+
+function runPendingWorker(databasePath: string, commandId: string): Promise<{ code: string }> {
+  const worker = resolve(import.meta.dirname, "tutor-pending-worker.js");
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn(process.execPath, [worker, databasePath, commandId], {
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => { stdout += chunk; });
+    child.stderr.on("data", (chunk: string) => { stderr += chunk; });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code !== 0) {
+        reject(new Error(`pending worker exited ${String(code)}: ${stderr}`));
+        return;
+      }
+      resolvePromise(JSON.parse(stdout) as { code: string });
+    });
+  });
+}
+
+test("two tutor processes cannot overwrite a committed unacknowledged pending command", async () => {
+  const path = tempDatabase("concurrent-pending.sqlite");
+  populateTutor(path);
+  const results = await Promise.all([
+    runPendingWorker(path, "concurrent-command-a"),
+    runPendingWorker(path, "concurrent-command-b"),
+  ]);
+  assert.deepEqual(results.map((item) => item.code).sort(), ["CLI_UNCERTAIN", "PENDING_COMMAND_EXISTS"]);
+
+  const bridge = new CliTutorCommandBridge(path);
+  const pending = await bridge.loadPendingCommand();
+  assert.ok(pending);
+  assert.ok(["concurrent-command-a", "concurrent-command-b"].includes(pending.commandId));
+  const db = openDatabase(path, { readonly: true, migrate: false });
+  assert.equal(readCheckpoint(db).revision, 5);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM events WHERE command_id IN (?, ?)")
+    .get("concurrent-command-a", "concurrent-command-b") as { count: number }).count, 1);
+  db.close();
+
+  const recovered = await new TutorSession(bridge, new MockTutorProvider("recovery-host")).retryPending();
+  assert.equal(recovered.receipt.commandId, pending.commandId);
+  assert.equal(recovered.receipt.revision, 5);
+  assert.equal(await bridge.loadPendingCommand(), null);
 });
 
 test("live adapters are opt-in, stateless, provider-isolated, and share one canonical context", async () => {

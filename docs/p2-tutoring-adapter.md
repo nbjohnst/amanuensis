@@ -4,7 +4,7 @@
 
 **Baseline:** H1 on `main` at `abbc4d513b68bc3e17ec87b4384270a291b0820b`
 
-P2 coordinates one tutoring turn without becoming an authority over learning state. It reads scoped state through the existing CLI, asks a replaceable provider for instruction and an optional semantic proposal, obtains trusted-host authorization, constructs the versioned Amanuensis command, and accepts success only from the CLI receipt.
+P2 coordinates one tutoring turn without becoming an authority over learning state. It reads scoped state through the existing CLI, asks a replaceable provider for instruction and an optional semantic proposal, constructs a concrete versioned Amanuensis command for inspection, and accepts success only after the operator approves that exact stored command and the trusted CLI returns a receipt.
 
 ## Authority boundary
 
@@ -15,7 +15,7 @@ Learner -> tutor CLI -> provider (instruction and advisory proposal)
 
 The provider never receives the SQLite file and cannot supply authoritative command IDs, revisions, frame IDs, occurrence IDs, exact learner text, or learner authorization. P2 does not expose `resolve`, `return`, `hold`, or `descend` as provider actions. Evidence recording, navigation, and resolution remain separate operations.
 
-All state-changing proposals require `--authorize`. That flag represents the trusted host's decision for this one command; it is not read from model output. No provider can autonomously resolve a seam or return to a parent.
+State-changing proposals use a preview/approval protocol. The provider is called once, and the host builds an owner-only proposal artifact containing the displayed instruction, semantic proposal, exact command ID, expected revision, and full evidence assessment. The first invocation cannot mutate state. A separate `--approve <preview-id>` invocation loads and submits that exact command without calling or regenerating the provider response. The former pre-proposal `--authorize` option is rejected. No provider can autonomously resolve a seam or return to a parent.
 
 ## Authoritative context
 
@@ -82,6 +82,8 @@ The host maps semantic proposals to existing commands:
 
 Command files are written with owner-only permissions and executed without shell interpolation. Before submission, the host also writes one owner-only `<database>.tutor-pending.json` recovery record. A receipt or explicit rejection removes it; ambiguous CLI termination preserves it so a fresh adapter process can retry the exact command and command ID with `--retry-pending`. The file is a recovery artifact, not authoritative learning state. Successful execution is followed by a fresh context load. `STALE_REVISION` is returned rather than changing the proposal's revision.
 
+Pending-command publication uses an atomic no-clobber hard link on the database filesystem. Competing tutor processes cannot replace an existing recovery record: an identical command may safely retry, while a different command receives `PENDING_COMMAND_EXISTS`. A committed-but-unacknowledged winner therefore remains recoverable after a concurrent loser exits.
+
 For the signed-multiplication slice, the trusted host additionally requires `factoring: "not-applicable"` and `outcome: "non-qualifying"`. That evidence cannot manufacture AC-method mastery.
 
 ## Validation
@@ -93,7 +95,7 @@ npm run validate
 
 The acceptance fixture creates an H1-native signed-multiplication occurrence at revision 3, pauses it at revision 4, resumes at revision 5, records instruction at revision 6, records exact learner evidence at revision 7, terminates the process, and reloads revision 7 through another mock provider.
 
-Automated tests cover legacy handling, context isolation, no-command responses, malformed and unauthorized proposals, stale revision rejection, lost-acknowledgment retry, provider failure, live opt-in, request isolation, error sanitization, and exact provider-switch recovery.
+Automated tests cover legacy handling, context isolation, no-command responses, malformed and unauthorized proposals, exact preview approval without provider regeneration, stale revision rejection, lost-acknowledgment retry, adversarial two-process pending-command acquisition, provider failure, live opt-in, request isolation, error sanitization, and exact provider-switch recovery.
 
 ## Deliberate limitations
 

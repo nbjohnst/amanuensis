@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { link, mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -86,19 +86,36 @@ export class CliTutorCommandBridge implements TutorCommandBridge {
     const normalized = command.commandVersion === 1
       ? commandSchema.parse(command)
       : commandV2Schema.parse(command);
-    const existing = await this.loadPendingCommand();
-    if (existing !== null) {
-      if (JSON.stringify(existing) !== JSON.stringify(normalized)) {
-        throw new TutorAdapterError(
-          "PENDING_COMMAND_EXISTS",
-          "A different uncertain tutor command must be recovered before another command is submitted.",
-        );
-      }
-      return;
-    }
     const temporaryPath = `${this.pendingPath}.tmp-${process.pid}-${randomUUID()}`;
-    await writeFile(temporaryPath, `${JSON.stringify(normalized, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-    await rename(temporaryPath, this.pendingPath);
+    try {
+      const handle = await open(temporaryPath, "wx", 0o600);
+      try {
+        await handle.writeFile(`${JSON.stringify(normalized, null, 2)}\n`, "utf8");
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      for (;;) {
+        try {
+          // The hard link is an atomic no-clobber publish on the database filesystem.
+          await link(temporaryPath, this.pendingPath);
+          return;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+          const existing = await this.loadPendingCommand();
+          if (existing === null) continue;
+          if (JSON.stringify(existing) !== JSON.stringify(normalized)) {
+            throw new TutorAdapterError(
+              "PENDING_COMMAND_EXISTS",
+              "A different uncertain tutor command must be recovered before another command is submitted.",
+            );
+          }
+          return;
+        }
+      }
+    } finally {
+      await rm(temporaryPath, { force: true });
+    }
   }
 
   private async run(args: string[]): Promise<string> {

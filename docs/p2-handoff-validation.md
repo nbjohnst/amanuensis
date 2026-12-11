@@ -26,6 +26,7 @@
 | Evidence records | 1, prompted and non-qualifying |
 | Resolutions | 0 |
 | Provider B recovery | revision 7 from a fresh process |
+| Mutation authorization | exact concrete command previewed, then approved without provider regeneration |
 
 Provider A's instruction is recorded with `tutor-model` provenance and source ID `mock-a`. The exact learner response is recorded with observed learner provenance. Evidence recording does not return, resolve, or alter the ancestor hierarchy.
 
@@ -42,7 +43,7 @@ No live API credentials were used for this implementation run. Ordinary CI is in
 Suggested procedure:
 
 1. Copy the disposable P2 fixture database after revision 4.
-2. Run the OpenAI provider with `--live`; explicitly authorize only the intended resume/instruction/evidence actions.
+2. Run the OpenAI provider with `--live`; inspect each complete proposal and explicitly approve only its exact stored preview ID.
 3. Close the adapter and discard its in-memory state.
 4. Run the Gemini provider against the same database with `--live` and no prior provider conversation.
 5. Confirm revision 7, the exact prompt, ancestors, return path, two entries, one non-qualifying evidence record, and no resolution.
