@@ -53,7 +53,10 @@ export const providerWireJsonSchema = {
       description: "Instruction shown to the learner. Never claim a proposed action committed.",
     },
     proposedActionJson: {
-      type: ["string", "null"],
+      anyOf: [
+        { type: "string" },
+        { type: "null" },
+      ],
       description: "A serialized semantic tutoring action proposal, or null for no mutation.",
     },
   },

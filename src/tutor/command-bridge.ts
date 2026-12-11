@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -95,7 +96,7 @@ export class CliTutorCommandBridge implements TutorCommandBridge {
       }
       return;
     }
-    const temporaryPath = `${this.pendingPath}.tmp-${process.pid}`;
+    const temporaryPath = `${this.pendingPath}.tmp-${process.pid}-${randomUUID()}`;
     await writeFile(temporaryPath, `${JSON.stringify(normalized, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
     await rename(temporaryPath, this.pendingPath);
   }

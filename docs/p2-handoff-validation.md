@@ -1,7 +1,9 @@
 # P2 Tutoring Handoff Validation
 
-**Date:** December 10, 2026  
-**Scenario:** H1-native signed-multiplication seam  
+**Date:** December 10, 2026
+
+**Scenario:** H1-native signed-multiplication seam
+
 **Automated providers:** `mock-a` then `mock-b`
 
 ## Executed result

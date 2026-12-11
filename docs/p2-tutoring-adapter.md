@@ -1,6 +1,7 @@
 # P2 Minimal Provider-Independent Tutoring Adapter
 
-**Target:** v0.3.0 development candidate  
+**Target:** v0.3.0 development candidate
+
 **Baseline:** H1 on `main` at `abbc4d513b68bc3e17ec87b4384270a291b0820b`
 
 P2 coordinates one tutoring turn without becoming an authority over learning state. It reads scoped state through the existing CLI, asks a replaceable provider for instruction and an optional semantic proposal, obtains trusted-host authorization, constructs the versioned Amanuensis command, and accepts success only from the CLI receipt.
